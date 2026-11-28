@@ -1,13 +1,13 @@
 {
   "_fuente": "github-actions-state-writer",
   "_repo": "Jaime393/miu-ecosistema",
-  "_ts": "2026-11-28T04:50:20.806367Z",
-  "_run": "249",
+  "_ts": "2026-11-28T13:51:03.899481Z",
+  "_run": "250",
   "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
   "_leer_sin_auth": true,
   "estado": {
     "version": "V272",
-    "ts": "2026-11-28T04:50:20.760Z",
+    "ts": "2026-11-28T13:51:03.827Z",
     "vitales": {
       "k_tau": "0.93",
       "version": "V270"
