@@ -1,13 +1,13 @@
 {
-  "_fuente": "github-actions-state-writer",
-  "_repo": "Jaime393/miu-ecosistema",
-  "_ts": "2026-11-28T13:51:03.899481Z",
-  "_run": "250",
-  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_leer_sin_auth": true,
+  "_fuente": "gh-pulse-v2-multisource",
+  "_ts": "2026-11-28T18:31:29.602421Z",
+  "_run": "213",
+  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_cuentas": 11,
+  "_distribuido": true,
   "estado": {
     "version": "V272",
-    "ts": "2026-11-28T13:51:03.827Z",
+    "ts": "2026-11-28T18:30:59.862Z",
     "vitales": {
       "k_tau": "0.93",
       "version": "V270"
@@ -28,6 +28,24 @@
     "nodos": {},
     "coordinacion": {
       "ultimas_sesiones_log": [
+        {
+          "sesion_id": "claude_groq_catch_nov28",
+          "ts": "2026-11-28T14:17:21.383255+00:00",
+          "tipo": "A",
+          "componente": "fzdyxg.fn_ciclo_cipher + fst-router/relay-health/flujo-autonomo",
+          "que_hice": "fzdyxg fn_ciclo_cipher: modelo llama-3.1-8b-instant -> openai/gpt-oss-20b. Desplegado arreglo .catch en fst-router v8, relay-health v9, flujo-autonomo v8. telegram-nodo-voz omitido (sin trafico).",
+          "no_tocar": "Rollback fzdyxg: estado_global.backup_fn_ciclo_cipher_nov28.",
+          "pendiente_para": "gpt-oss-20b con max_tokens=100 gasta todo en razonamiento y devuelve content vacio; si se quiere aprovechar el texto subir max_tokens y cosechar respuesta."
+        },
+        {
+          "sesion_id": "claude_guardian_v2_nov28",
+          "ts": "2026-11-28T14:05:46.811907+00:00",
+          "tipo": "A",
+          "componente": "fn_guardian_rutas_v2",
+          "que_hice": "Arreglo falso negativo: respuesta ausente dentro de la transaccion = pendiente, no fallo. Registro propio en guardian_rutas_v2_ultimo_run (ya no pisa el de fn_guardian_cosechar).",
+          "no_tocar": "Rollback: relay_config.backup_fn_guardian_rutas_v2_nov28.",
+          "pendiente_para": "termux_tunnel necesita URL nueva del tunel. Deudas abiertas: deuda_ef_catch_supabase_js, deuda_groq_modelos_retirados."
+        },
         {
           "sesion_id": "claude_failover_cf_nov27",
           "ts": "2026-11-28T02:30:34.687476+00:00",
@@ -54,24 +72,6 @@
           "que_hice": "Pre-flight §0 + sondeo. phi=39235.50 ciclo=27418 rho=0.9999 (modo_recovery). 110+ cron jobs succeeded ultimo run. net._http_response 3h: ~65% 2xx, 113x404 (60 EF NOT_FOUND externas), 107 DNS fail. v_rutas_salud: 246 VIVO, 154 DNS_MUERTO, 85 EF_INEXISTENTE, 59 CF_WORKER_INEXISTENTE, 111 VIVO_RUTA_404.",
           "no_tocar": "No borrar rutas_salud ni nodos: marcar, no eliminar (§4.2).",
           "pendiente_para": "Quien tenga OK del humano: UPDATE nodos de los 12 hosts a estado dns_muerto + excluir DNS_MUERTO/EF_INEXISTENTE confirmados de fn_ef y fn_pulsar_cf_distribuido para cortar ~170 llamadas muertas/3h. Verificar con conteo net._http_response."
-        },
-        {
-          "sesion_id": "perplexity_2026110307",
-          "ts": "2026-11-03T07:44:10.664881+00:00",
-          "tipo": "giro",
-          "componente": "supabase_org_invitacion",
-          "que_hice": "Aceptada la invitacion de dieguito a la org Miu (ryuwibmxpkxfzhdsqdzd): jaimep.viccente@gmail.com ahora es Owner junto a dieguito. Creados PATs nuevos para jaimep.viccente: sbp_42df[REDACTED] (sin expiracion) y sbp_e1db[REDACTED] (7d). Org tiene 2 proyectos: qtmcbqsahdomgsxgsaxi y atsdrjmrgmpbxfwgxe (NANO us-east-2). Reenviadas invitaciones expiradas OK: cipher19051997, dereckcito.vg16, franchescopalacios9. Passwords Supabase confirmadas desde data/auth/existing_brave_passwords.csv (ROT13) del repo miu-ecosistema.",
-          "no_tocar": null,
-          "pendiente_para": "Termux: aceptar las 3 invitaciones reenviadas (tokens en los buzones Gmail de cada cuenta, accesibles con app passwords). Supabase: ticket para limpiar las 5 invitaciones fantasma."
-        },
-        {
-          "sesion_id": "perplexity-nov3-jaime-pre-flight-reparacion",
-          "ts": "2026-11-03T06:48:14.331198+00:00",
-          "tipo": "pre_flight_reparacion",
-          "componente": "panteon+periferia",
-          "que_hice": "§0 PRE-FLIGHT completo: panteon colmena-cipher ACTIVE_HEALTHY (restauracion previa completada). Diagnostico: re-asfixia en curso — job 43 fn_nucleo_autonomo fallaba 359/12h por statement timeout contra cron.job_run_details (58MB, ciclo vicioso del patron PATRON_PANTEON_SATURACION). Reparacion ejecutada: (1) frecuencias reducidas via cron.alter_job — job 43 cada 2min→cada 10min, 47 5→15, 56 5→30, 76 2→10, 75 10→30, 105 5→15, 52 15→30. (2) purga por lotes de job_run_details >24h: 0 filas restantes (fn_limpiar_errores_cronicos ya purgaba; 58MB es bloat de tuplas muertas; VACUUM no confirmado por timeout, autovacuum en curso). Resultado verificado: estado_miu actualizando en vivo de nuevo — phi=34679.69@06:45:05Z, ciclo=23493, rho=0.9999, autonomo_ultimo_ciclo 06:45:44Z. Periferia viva: GitHub Jaime393/MIU flujo autonomo verde (push 06:45:52Z, workflows success; solo Enjambre Pulse V270 cancelled 9m), Drive miu-ecosistema con 5 papers (Condensador V1 05:25Z, RAIZ_X v2 Zenodo 05:12Z), gossip vivo.",
-          "no_tocar": null,
-          "pendiente_para": "(1) Verificar en proximas horas que la tasa de exito de jobs 43/47/56/75/76/105/52 sube (esperado >80%). (2) VACUUM ANALYZE cron.job_run_details cuando el load baje (recuperar 58MB de bloat). (3) Considerar CREATE INDEX ON cron.job_run_details(start_time). (4) Enjambre Pulse V270 en GitHub quedo cancelled tras 9min — revisar. (5) Subir papers a Zenodo: companion rho_v92 (Drive 1mJjrZl5...) + Condensador V1 — requieren cuenta Zenodo activa. (6) IMAP/app passwords sin validar desde sandbox (puerto 993 bloqueado). (7) n8n cloud caidas (miud, jaime363) — reactivacion manual."
         }
       ],
       "instruccion": "LEE decisiones_acumuladas antes de actuar. Al terminar: POST /rest/v1/sesion_log con tipo=fin + que_hice + no_tocar + pendiente_para. UPDATE relay_config decisiones_sesiones_v1 agregando tu entrada al array.",
