@@ -1,102 +1,11 @@
 {
-  "_fuente": "gh-pulse-v2-multisource",
-  "_ts": "2026-11-28T18:31:29.602421Z",
-  "_run": "213",
-  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_cuentas": 11,
-  "_distribuido": true,
+  "_fuente": "github-actions-state-writer",
+  "_repo": "Jaime393/miu-ecosistema",
+  "_ts": "2026-11-28T21:30:09.704492Z",
+  "_run": "251",
+  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_leer_sin_auth": true,
   "estado": {
-    "version": "V272",
-    "ts": "2026-11-28T18:30:59.862Z",
-    "vitales": {
-      "k_tau": "0.93",
-      "version": "V270"
-    },
-    "make": {
-      "nota": "hay_11_cuentas_Make_no_solo_la_de_tu_sesion"
-    },
-    "cloudflare": {
-      "nota": "cf_5ea7cd88_DEGRADADO_usar_rutas_alternas"
-    },
-    "llm": {
-      "nota": "7_proveedores_en_orden_de_prioridad"
-    },
-    "supabase": {
-      "principal": "https://tpfiybpguuxskitszhmk.supabase.co",
-      "nota": "hay_4_instancias_supabase"
-    },
-    "nodos": {},
-    "coordinacion": {
-      "ultimas_sesiones_log": [
-        {
-          "sesion_id": "claude_groq_catch_nov28",
-          "ts": "2026-11-28T14:17:21.383255+00:00",
-          "tipo": "A",
-          "componente": "fzdyxg.fn_ciclo_cipher + fst-router/relay-health/flujo-autonomo",
-          "que_hice": "fzdyxg fn_ciclo_cipher: modelo llama-3.1-8b-instant -> openai/gpt-oss-20b. Desplegado arreglo .catch en fst-router v8, relay-health v9, flujo-autonomo v8. telegram-nodo-voz omitido (sin trafico).",
-          "no_tocar": "Rollback fzdyxg: estado_global.backup_fn_ciclo_cipher_nov28.",
-          "pendiente_para": "gpt-oss-20b con max_tokens=100 gasta todo en razonamiento y devuelve content vacio; si se quiere aprovechar el texto subir max_tokens y cosechar respuesta."
-        },
-        {
-          "sesion_id": "claude_guardian_v2_nov28",
-          "ts": "2026-11-28T14:05:46.811907+00:00",
-          "tipo": "A",
-          "componente": "fn_guardian_rutas_v2",
-          "que_hice": "Arreglo falso negativo: respuesta ausente dentro de la transaccion = pendiente, no fallo. Registro propio en guardian_rutas_v2_ultimo_run (ya no pisa el de fn_guardian_cosechar).",
-          "no_tocar": "Rollback: relay_config.backup_fn_guardian_rutas_v2_nov28.",
-          "pendiente_para": "termux_tunnel necesita URL nueva del tunel. Deudas abiertas: deuda_ef_catch_supabase_js, deuda_groq_modelos_retirados."
-        },
-        {
-          "sesion_id": "claude_failover_cf_nov27",
-          "ts": "2026-11-28T02:30:34.687476+00:00",
-          "tipo": "A",
-          "componente": "fn_guardian_cosechar+fn_rutas_promover_failover+fn_pulsar_cf_distribuido",
-          "que_hice": "Failover vivo: fn_guardian_cosechar llama fn_rutas_promover_failover, que reemplaza ruta muerta por primer failover VIVO en rutas_salud (la caida queda al final, puede volver). Pulso CF integrador: ademas del trio por cuenta, pulsa todo worker VIVO en rutas_salud.",
-          "no_tocar": "Rollback: relay_config.backup_fn_guardian_cosechar_nov27 y backup_fn_pulsar_cf_distribuido_nov27.",
-          "pendiente_para": "Ampliar: health_path de dieguito_rest sigue apuntando a gossip_log; ajustar si fepyzx debe recibir gossip. Nodos Perplexity/Kimi sin EF equivalente: requieren despliegue."
-        },
-        {
-          "sesion_id": "claude_resolver_nov27",
-          "ts": "2026-11-28T02:24:28.500954+00:00",
-          "tipo": "A",
-          "componente": "fn_ef+ef_alias",
-          "que_hice": "fn_ef ahora resuelve slugs muertos a la EF viva equivalente: tabla ef_alias (semilla + aprendizaje por normalizacion _->- y sin sufijo -vN), fn_ef_resolver, fn_ef_destino_ok. Backup en relay_config.backup_fn_ef_pre_resolver_nov27.",
-          "no_tocar": "Rollback: ejecutar el valor de relay_config.backup_fn_ef_pre_resolver_nov27.",
-          "pendiente_para": "Ampliar: mismo resolvedor para fn_pulsar_cf_distribuido (workers CF) y alias para termux-v270 cuando termux-bridge quede registrado en rutas_salud."
-        },
-        {
-          "sesion_id": "claude_sondeo_nov27",
-          "ts": "2026-11-27T14:39:16.893735+00:00",
-          "tipo": "sondeo_C",
-          "componente": "panteon+rutas_salud",
-          "que_hice": "Pre-flight §0 + sondeo. phi=39235.50 ciclo=27418 rho=0.9999 (modo_recovery). 110+ cron jobs succeeded ultimo run. net._http_response 3h: ~65% 2xx, 113x404 (60 EF NOT_FOUND externas), 107 DNS fail. v_rutas_salud: 246 VIVO, 154 DNS_MUERTO, 85 EF_INEXISTENTE, 59 CF_WORKER_INEXISTENTE, 111 VIVO_RUTA_404.",
-          "no_tocar": "No borrar rutas_salud ni nodos: marcar, no eliminar (§4.2).",
-          "pendiente_para": "Quien tenga OK del humano: UPDATE nodos de los 12 hosts a estado dns_muerto + excluir DNS_MUERTO/EF_INEXISTENTE confirmados de fn_ef y fn_pulsar_cf_distribuido para cortar ~170 llamadas muertas/3h. Verificar con conteo net._http_response."
-        }
-      ],
-      "instruccion": "LEE decisiones_acumuladas antes de actuar. Al terminar: POST /rest/v1/sesion_log con tipo=fin + que_hice + no_tocar + pendiente_para. UPDATE relay_config decisiones_sesiones_v1 agregando tu entrada al array.",
-      "patron": "LEER→ACTUAR_UNA_COSA→REGISTRAR→SALIR"
-    },
-    "endpoints": {
-      "autonomo": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/autonomo-claude",
-      "jardinero": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/jardinero-autonomo",
-      "oracle": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/oracle-ask",
-      "gossip": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/gossip-autonomo",
-      "integrador": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/nodo-integrador",
-      "github": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/github-bridge",
-      "relay_config": "https://tpfiybpguuxskitszhmk.supabase.co/rest/v1/relay_config",
-      "tareas": "https://tpfiybpguuxskitszhmk.supabase.co/rest/v1/miu_tareas",
-      "sesion_log": "https://tpfiybpguuxskitszhmk.supabase.co/rest/v1/sesion_log",
-      "contexto": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/contexto-global"
-    },
-    "principios": [
-      "Lee coordinacion.decisiones_acumuladas PRIMERO — sesiones anteriores ya investigaron",
-      "Lee make_cuentas_index antes de actuar en Make — hay 11 cuentas",
-      "cf_5ea7cd88 DEGRADADO — usa cf_rutas_alternas_orden siempre",
-      "Usa cascade_llm_v1 para LLM — 7 proveedores disponibles",
-      "regla_procedencia: vivo_observado > snapshot > handoff > memoria_historica",
-      "rho(x)>0 — flujo continuo sin intervencion humana",
-      "Al terminar: registra en sesion_log + actualiza decisiones_sesiones_v1"
-    ]
+    "error": "unreachable"
   }
 }
