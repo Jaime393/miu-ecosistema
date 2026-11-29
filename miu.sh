@@ -36,19 +36,20 @@ check_service 8765 "/health" "resiliente" \
 check_service 8080 "/v1/models" "llama-server" \
     'pkill -9 -f "llama-server"; sleep 1; nohup $PREFIX/bin/llama-server -m /storage/25A9-180D/modelos/SmolLM2-360M-Instruct-Q4_K_M.gguf --alias smollm2-360m -c 1024 -t 2 --host 127.0.0.1 --port 8080 --jinja >> ~/miu/state/llama_server.log 2>&1 &'
 
-# 3. Túnel
-URL=$(cat ~/miu-ecosistema/.state/bore_url.txt 2>/dev/null)
-if [ -n "$URL" ]; then
-    CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 8 "$URL/health" 2>/dev/null)
-    if [ "$CODE" != "200" ]; then
-        ISSUES=$((ISSUES+1))
-        ACTIONS="${ACTIONS}  ✗ Túnel muerto → rotando backends\n"
-        ~/oraculo/tunnel_pool.sh >/dev/null 2>&1
-        # Esperar a que el pool termine (bore tarda ~10-15s en generar URL)
-        sleep 15
-        # Re-leer la URL nueva
-        URL=$(cat ~/miu-ecosistema/.state/bore_url.txt 2>/dev/null)
-    fi
+# 3. Túnel bore SSH — el supervisor lo relanza cada 10 s si muere; aquí
+# solo se verifica que el supervisor mismo esté vivo (si murió, se relanza).
+# Ya no se usa tunnel_pool.sh (mataba todos los bores) ni bore_url.txt
+# (URL vieja de trycloudflare). El puerto vivo está en data/ssh_bore.json.
+if ! pgrep -f "bore_supervisor.sh" >/dev/null 2>&1; then
+    ISSUES=$((ISSUES+1))
+    ACTIONS="${ACTIONS}  ✗ supervisor bore muerto → relanzando\n"
+    nohup bash ~/oraculo/bore_supervisor.sh >> ~/oraculo/bore_supervisor.log 2>&1 &
+    sleep 12
+fi
+if ! pgrep -f "bore local 8022" >/dev/null 2>&1; then
+    ISSUES=$((ISSUES+1))
+    ACTIONS="${ACTIONS}  ✗ bore muerto → el supervisor lo relanza\n"
+    sleep 12
 fi
 
 # 4. Crond
@@ -100,8 +101,8 @@ else
         [ "$C" = "200" ] && OK=$((OK+1))
     done
     echo "  Estado final: $OK/4 servicios OK"
-    URL=$(cat ~/miu-ecosistema/.state/bore_url.txt 2>/dev/null)
-    [ -n "$URL" ] && echo "  Túnel: $(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$URL/health" 2>/dev/null)"
+    BORE=$(python3 -c "import json;print(json.load(open('$HOME/miu-ecosistema/data/ssh_bore.json'))['url'])" 2>/dev/null)
+    [ -n "$BORE" ] && echo "  Túnel: $BORE"
 fi
 
 exit 0
