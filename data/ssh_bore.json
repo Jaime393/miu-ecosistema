@@ -1,6 +1,6 @@
 {
-  "url": "http://bore.pub:62345",
-  "puerto": "62345",
-  "actualizado_ts": "2026-11-29T21:00:05.274472+00:00",
+  "url": "http://bore.pub:5084",
+  "puerto": "5084",
+  "actualizado_ts": "2026-11-29T21:05:03.846818+00:00",
   "gestionado_por": "ssh_bore_keeper.sh"
 }
