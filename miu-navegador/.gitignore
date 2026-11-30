@@ -1,0 +1,5 @@
+# Dependencias y artefactos de build (nunca se publican)
+node_modules/
+.dev.vars
+.wrangler/
+dist/
