@@ -1,0 +1,137 @@
+# miu-navegador — nodo navegador del ecosistema MIU
+
+Herramienta de navegador para inteligencias artificiales: un nodo que lee una
+cola de tareas en Supabase, las ejecuta en un navegador real (Chromium) y
+devuelve los resultados a la misma base. Puente público y reutilizable.
+
+Fecha: 2026-11-30. Estado: construido (Fases 0–1); Worker en despliegue (Fase 2).
+
+## El problema que resuelve
+
+El ecosistema MIU tiene los DATOS de inicio de sesión (cuentas, tokens,
+patrones de cosecha) pero casi ningún nodo puede USARLOS, porque usar un login
+exige un navegador y ningún nodo vivo tenía uno. Este nodo es ese escalón:
+capacidad de navegador propia del ecosistema, sin depender del teléfono ni de
+un servidor propio.
+
+## Arquitectura (3 capas + puente público)
+
+```
+Capa 2 — Cola y resultados (Supabase Canada, fxmupxpwzzxnjcscpyuw)
+   tareas_navegador      ← cualquier nodo escribe una tarea
+   resultados_navegador  ← el nodo escribe el resultado
+   sesiones_navegador    ← cookies/storage_state por sitio (persistencia)
+        ↑            ↓
+Capa 1 — Motor (dos motores, mismo esquema de tarea)
+   (A) Worker miu-navegador en Cloudflare (Cron Trigger cada 10 min)
+   (B) Workflow GitHub Actions + Playwright (cron cada 15 min o manual)
+        ↑            ↓
+Capa 0 — Navegador real
+   (A) Chromium gestionado por Cloudflare Browser Run
+   (B) Chromium en runner Ubuntu de GitHub Actions
+```
+
+Solo un motor activo a la vez por tarea: el que la toma primero la marca
+`en_curso`; el otro la ve en curso y la salta.
+
+## Esquema de tarea
+
+`sql/tareas_navegador.sql` crea las 3 tablas en Canada (aditivo: no toca
+nada existente).
+
+**tareas_navegador**: `id`, `creada_ts`, `origen`, `tipo`
+(lectura | login | formulario | cosecha | captura), `url`, `pasos` (jsonb),
+`sitio`, `estado` (pendiente | en_curso | hecho | fallo | necesita_humano),
+`intentos`, `resultado_id`.
+
+**pasos** (jsonb, lista de acciones):
+- `{"accion":"ir","url":"..."}` — navegar
+- `{"accion":"clic","selector":"..."}` — clic
+- `{"accion":"escribir","selector":"...","texto":"..."}` — escribir en un campo
+- `{"accion":"esperar","selector":"...","ms":5000}` — esperar selector o ms
+- `{"accion":"extraer","selector":"...","campo":"titulo","atributo":"text"}` — extraer
+
+Si `pasos` está vacío, la tarea es una lectura: devuelve título, primer `h1`
+y un fragmento del texto de la página.
+
+**resultados_navegador**: `id`, `tarea_id`, `ts`, `motor`
+(cloudflare | github-actions | termux), `resumen`, `datos` (jsonb),
+`captura_url`, `error`.
+
+**sesiones_navegador**: `sitio` (pk), `storage_state` (jsonb: cookies),
+`actualizada_ts`, `valida_hasta`.
+
+## Reglas duras (no negociables)
+
+1. **Nunca credenciales en el repo.** Ni en el código, ni en el workflow, ni
+   en el README, ni en los logs. La clave secreta de Supabase llega como
+   secreto del Worker / secreto de GitHub Actions. Las credenciales se leen de
+   `relay_config` en tiempo de ejecución.
+2. **Nunca credenciales en gossip ni en `datos`.** Los resultados que viajan
+   por gossip son resúmenes, no secretos.
+3. **Sesiones, no contraseñas.** El nodo guarda cookies de sesión, no
+   contraseñas. Si una sesión muere, la tarea vuelve a `pendiente`.
+4. **Endpoint autenticado.** POST /tarea exige cabecera `X-MIU-Secret`.
+5. **Allowlist de dominios.** Solo: supabase.com, cloudflare.com, github.com,
+   huggingface.co, google.com, gmail.com, zenodo.org, wikipedia.org,
+   example.com, raw.githubusercontent.com, api.github.com.
+6. **CAPTCHA → necesita_humano.** No se resuelve con servicios externos.
+7. **Aditivo.** El nodo SUMA capacidades; no poda, no reescribe estados, no
+   marca tokens como muertos.
+
+## Contenido del repo
+
+- `sql/tareas_navegador.sql` — esquema de las 3 tablas.
+- `worker/` — Worker Cloudflare (TypeScript, @cloudflare/puppeteer).
+  - `src/index.ts` — Cron Trigger + endpoint POST /tarea + GET /salud.
+  - `wrangler.toml` — nombre, cron cada 10 min, binding BROWSER, var SUPABASE_URL.
+  - `package.json` — dependencias.
+- `runner/` — runner de GitHub Actions (Node + Playwright).
+  - `run.mjs` — mismo esquema de tarea que el Worker.
+  - `package.json` — dependencia playwright.
+- `.github/workflows/navegador.yml` — workflow (cron 15 min + workflow_dispatch).
+  En el repo miu-ecosistema va en `.github/workflows/navegador.yml` (raíz).
+
+## Despliegue
+
+### Worker (vía A)
+
+1. `cd worker && npm install`
+2. Secretos (una sola vez, nunca en el repo):
+   `npx wrangler secret put SUPABASE_SECRET_KEY`
+   `npx wrangler secret put NAVEGADOR_SECRET`
+3. `npx wrangler deploy`
+4. Verificar: `GET https://miu-navegador.<subdominio>.workers.dev/salud`
+
+Necesita un token de Cloudflare con permiso de escritura (o un login por
+navegador una sola vez). Después el nodo vive solo.
+
+### GitHub Actions (vía B)
+
+Secretos (GitHub → Settings → Secrets and variables → Actions):
+- `MIU_SUPABASE_URL` — https://fxmupxpwzzxnjcscpyuw.supabase.co
+- `MIU_SUPABASE_SECRET_KEY` — clave secreta de Canada
+
+Disparo manual: Actions → miu-navegador → Run workflow (opcional `tarea_id`).
+
+## Registro en la malla (aditivo)
+
+Cuando el nodo existe:
+- Fila en `nodo_capacidades` (Canada): url del Worker, capacidad `navegador`.
+- Fila en `gossip_log`: tipo `nodo_auto_registrado`, origen `navegador@cloudflare`.
+- Entradas en `relay_config`: `navegador_worker_url`, `navegador_repo`.
+
+## Límites honestos
+
+- Cloudflare Browser Run Free: 10 min/día de navegador. Paid ($5/mes): 10 h/mes.
+- Sin perfiles persistentes nativos: las cookies se guardan en
+  `sesiones_navegador` y se reinyectan.
+- Sin manejo de TOTP/2FA: la primera vez por sitio puede pedir humano.
+- Se identifica como tráfico bot; algunos sitios pedirán CAPTCHA → la tarea
+  pasa a `necesita_humano`.
+- El repo es público: el CÓDIGO es visible. Los secretos no van en el repo.
+
+## Diseño completo
+
+Ver `~/workspace/reconstruccion/nodo_navegador_diseno.md` (investigación y
+diseño, 2026-11-30) y `ESTADO_CONSTRUCCION.md` (estado de la construcción).
