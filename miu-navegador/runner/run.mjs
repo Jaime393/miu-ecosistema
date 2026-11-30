@@ -33,6 +33,8 @@ if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) {
 const DOMINIOS_PERMITIDOS = [
   'supabase.com',
   'cloudflare.com',
+  'workers.dev',
+  'vercel.app',
   'github.com',
   'huggingface.co',
   'google.com',
