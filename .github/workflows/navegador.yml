@@ -1,0 +1,53 @@
+# miu-navegador — workflow de GitHub Actions + Playwright (vía B, respaldo)
+# Ubicación final: .github/workflows/navegador.yml (raíz de miu-ecosistema)
+# Corre cada 15 min y toma la tarea pendiente más antigua de tareas_navegador
+# (Supabase Canada), la ejecuta en Chromium real y escribe el resultado.
+#
+# SECRETOS NECESARIOS (GitHub → Settings → Secrets and variables → Actions):
+#   MIU_SUPABASE_URL         — https://fxmupxpwzzxnjcscpyuw.supabase.co
+#   MIU_SUPABASE_SECRET_KEY  — clave secreta de Canada (sb_secret_)
+# NUNCA se escriben credenciales en este archivo ni en el repo.
+# Si aparece CAPTCHA, la tarea pasa a necesita_humano (no se resuelve).
+
+name: miu-navegador
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      tarea_id:
+        description: 'ID de una tarea específica (opcional; si se deja vacío toma la pendiente más antigua)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  navegar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: miu-navegador/runner/package-lock.json
+
+      - name: Instalar Playwright + Chromium
+        run: |
+          cd miu-navegador/runner
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Ejecutar tarea de navegador
+        env:
+          SUPABASE_URL: ${{ secrets.MIU_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.MIU_SUPABASE_SECRET_KEY }}
+          TAREA_ID: ${{ inputs.tarea_id }}
+        run: node miu-navegador/runner/run.mjs
