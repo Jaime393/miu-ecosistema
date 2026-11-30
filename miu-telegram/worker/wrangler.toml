@@ -1,0 +1,17 @@
+# miu-telegram — Manejador de Telegram del ecosistema MIU (Cloudflare Worker)
+# Reemplaza a bots-emisor (EF de Canada), cuyo /webhook y /pulso dan 500.
+# Despliegue: `npx wrangler deploy` (necesita token CF con permiso de escritura)
+# Secretos (NUNCA aquí, solo con `wrangler secret put` o la API de Cloudflare):
+#   SUPABASE_SECRET_KEY — clave secreta de Canada (sb_secret_)
+#   NAVEGADOR_SECRET    — secreto compartido del endpoint POST /invocar
+#                         (el mismo de miu-navegador, ya en relay_config)
+# Vars (no son secretos):
+#   SUPABASE_URL        — https://fxmupxpwzzxnjcscpyuw.supabase.co
+
+name = "miu-telegram"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SUPABASE_URL = "https://fxmupxpwzzxnjcscpyuw.supabase.co"
