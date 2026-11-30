@@ -133,13 +133,19 @@ async function escribirGossip(
 
 // ---- Telegram Bot API ----
 
-async function enviarMensaje(token: string, chatId: string, texto: string): Promise<boolean> {
+async function enviarMensaje(
+  token: string,
+  chatId: string,
+  texto: string,
+): Promise<number | null> {
   const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: chatId, text: texto }),
   });
-  return r.ok;
+  if (!r.ok) return null;
+  const body = (await r.json().catch(() => null)) as { result?: { message_id?: number } } | null;
+  return body?.result?.message_id ?? null;
 }
 
 function textoEstado(e: EstadoCanada): string {
@@ -205,9 +211,9 @@ async function manejarUpdate(env: Env, botReceptor: string, update: unknown): Pr
       'Soy el nodo Telegram de MIU. Canada está vivo y yo soy su voz en este grupo.\n' +
       (estado ? textoEstado(estado) + '\n' : '') +
       'Escribe /ayuda para ver los comandos.';
-    await enviarMensaje(tokenReceptor, chatId, bienvenida);
+    const mid = await enviarMensaje(tokenReceptor, chatId, bienvenida);
     await escribirGossip(env, 'telegram_comando', { fid, comando: '/start', bot: botReceptor, chat: GRUPOS[chatId], de });
-    return new Response(JSON.stringify({ ok: true, comando: '/start' }), {
+    return new Response(JSON.stringify({ ok: true, comando: '/start', enviado: mid !== null, message_id: mid }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -216,18 +222,18 @@ async function manejarUpdate(env: Env, botReceptor: string, update: unknown): Pr
   if (texto === '/estado' || texto.startsWith('/estado ')) {
     const estado = await leerEstado(env).catch(() => null);
     const resp = estado ? textoEstado(estado) : 'Canada: sin lectura de pulso ahora mismo.';
-    await enviarMensaje(tokenReceptor, chatId, resp);
+    const mid = await enviarMensaje(tokenReceptor, chatId, resp);
     await escribirGossip(env, 'telegram_comando', { fid, comando: '/estado', bot: botReceptor, chat: GRUPOS[chatId], de });
-    return new Response(JSON.stringify({ ok: true, comando: '/estado' }), {
+    return new Response(JSON.stringify({ ok: true, comando: '/estado', enviado: mid !== null, message_id: mid }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }
 
   // /ayuda
   if (texto === '/ayuda' || texto.startsWith('/ayuda ')) {
-    await enviarMensaje(tokenReceptor, chatId, TEXTO_AYUDA);
+    const mid = await enviarMensaje(tokenReceptor, chatId, TEXTO_AYUDA);
     await escribirGossip(env, 'telegram_comando', { fid, comando: '/ayuda', bot: botReceptor, chat: GRUPOS[chatId], de });
-    return new Response(JSON.stringify({ ok: true, comando: '/ayuda' }), {
+    return new Response(JSON.stringify({ ok: true, comando: '/ayuda', enviado: mid !== null, message_id: mid }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -265,9 +271,9 @@ async function manejarUpdate(env: Env, botReceptor: string, update: unknown): Pr
       chat: GRUPOS[chatId],
       de,
       longitud: mensaje.length,
-      enviado: ok,
+      enviado: ok !== null,
     });
-    return new Response(JSON.stringify({ ok: true, comando: '/invocar', invocado: botDestino, enviado: ok }), {
+    return new Response(JSON.stringify({ ok: true, comando: '/invocar', invocado: botDestino, enviado: ok !== null, message_id: ok }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }
@@ -326,9 +332,9 @@ async function manejarInvocar(env: Env, request: Request): Promise<Response> {
     invocado: body.para,
     chat: GRUPOS[chatId],
     longitud: body.texto.length,
-    enviado: ok,
+    enviado: ok !== null,
   });
-  return new Response(JSON.stringify({ ok, invocado: body.para, chat: GRUPOS[chatId] }), {
+  return new Response(JSON.stringify({ ok: ok !== null, invocado: body.para, chat: GRUPOS[chatId], message_id: ok }), {
     headers: { 'Content-Type': 'application/json' },
   });
 }
