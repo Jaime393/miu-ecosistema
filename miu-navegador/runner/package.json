@@ -1,0 +1,1 @@
+{"dependencies":{"playwright":"^1.49.0"},"description":"Nodo navegador MIU — runner de GitHub Actions + Playwright","name":"miu-navegador-runner","private":true,"type":"module","version":"1.0.0"}
