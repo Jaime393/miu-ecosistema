@@ -1,0 +1,21 @@
+# miu-navegador — Worker en Cloudflare Browser Run (vía A)
+# Despliegue: `npx wrangler deploy` (necesita token CF con permiso de escritura)
+# Secretos (NUNCA aquí, solo con `wrangler secret put`):
+#   SUPABASE_SECRET_KEY — clave secreta de Canada (sb_secret_)
+#   NAVEGADOR_SECRET    — secreto compartido del endpoint POST /tarea
+# Vars (no son secretos):
+#   SUPABASE_URL        — https://fxmupxpwzzxnjcscpyuw.supabase.co
+
+name = "miu-navegador"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["nodejs_compat"]
+
+# Binding del navegador (nivel superior, fuera de [triggers])
+browser = { binding = "BROWSER" }
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+SUPABASE_URL = "https://fxmupxpwzzxnjcscpyuw.supabase.co"
