@@ -43,6 +43,8 @@ const DOMINIOS_PERMITIDOS = [
   'raw.githubusercontent.com',
   'api.github.com',
   'huggingface.co',
+  'workers.dev',
+  'vercel.app',
 ];
 
 function dominioPermitido(url: string): boolean {
