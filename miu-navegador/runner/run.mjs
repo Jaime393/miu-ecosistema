@@ -1,17 +1,28 @@
 /**
  * miu-navegador — runner de GitHub Actions + Playwright (vía B, respaldo)
- * Versión 2.0-multimotor (2026-12-01)
+ * Versión 2.2-multimotor-xvfb (2026-12-01)
  *
  * Mismo esquema de tarea que el Worker de Cloudflare: lee la tarea pendiente
  * más antigua de `tareas_navegador` (Supabase Canada), la ejecuta en Chromium
  * real (Playwright), y escribe el resultado en `resultados_navegador` + gossip.
  *
  * NOVEDAD v2 — modo multi-motor (tareas con origen `multimotor*`):
- * La tarea se intenta por los sub-motores en orden (chromium → firefox, con
- * sigilo) y cada intento registra en `datos.desafio` si el desafío se superó
- * solo (managed, sin puzzle) o pidió humano. Un sub-motor que ya probó una
- * tarea no la repite (se consulta `resultados_navegador`). Si ningún motor
- * la supera, la tarea pasa a `necesita_humano` con el veredicto de cada motor.
+ * La tarea se intenta por los sub-motores en orden y cada intento registra
+ * en `datos.desafio` si el desafío se superó solo (managed, sin puzzle) o
+ * pidió humano. Un sub-motor que ya probó una tarea no la repite (se consulta
+ * `resultados_navegador`). Si ningún motor la supera, la tarea pasa a
+ * `necesita_humano` con el veredicto de cada motor.
+ *
+ * NOVEDAD v2.2 — sub-motores B3 headed con xvfb:
+ * `chromium-headed` y `firefox-headed` lanzan el navegador en modo CON
+ * VENTANA (headed) bajo un servidor X virtual. Los corredores ubuntu-latest
+ * no tienen pantalla, así que el propio runner levanta Xvfb en :99 (si no
+ * hay DISPLAY) antes de lanzar el primer sub-motor headed; si no hay Xvfb
+ * en el corredor, el sub-motor registra `no_disponible` (sin_display_xvfb)
+ * en vez de romper la corrida. El workflow NO cambia: no hace falta
+ * `xvfb-run` en el YAML (el conector además no puede escribir workflows).
+ * Hipótesis a prueba: headed cambia la huella headless→headed; si Turnstile
+ * sigue dando 600010, la señal dominante es la IP, no el modo de ventana.
  *
  * Sigilo (gratuito, sin servicios externos): `playwright-extra` + plugin
  * stealth (oculta las marcas de automatización: navigator.webdriver,
@@ -37,7 +48,8 @@
 
 import { chromium, firefox } from 'playwright-extra';
 import stealth from 'puppeteer-extra-plugin-stealth';
-import { execSync } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 
 chromium.use(stealth());
 firefox.use(stealth());
@@ -88,8 +100,44 @@ const TEXTO_CAPTCHA = /captcha|verify you are human|i'm not a robot|comprueba qu
 
 // ---- Multi-motor (v2) ----
 
-const SUBMOTORES = ['chromium', 'firefox']; // en orden de intento
+const SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed']; // en orden de intento
 const MAX_INTENTOS_MULTIMOTOR = 6;
+
+// Sub-motores headed (B3): necesitan un servidor X. En los corredores de
+// Actions no hay pantalla; el runner levanta Xvfb en :99 si hace falta.
+let xvfbProc = null;
+let displayAsegurado = false;
+async function asegurarDisplay() {
+  if (displayAsegurado) return true;
+  if (process.env.DISPLAY) {
+    displayAsegurado = true;
+    return true;
+  }
+  try {
+    execSync('which Xvfb', { stdio: 'ignore' });
+  } catch {
+    return false; // sin Xvfb en este entorno
+  }
+  try {
+    xvfbProc = spawn('Xvfb', [':99', '-screen', '0', '1366x768x24', '-nolisten', 'tcp'], {
+      detached: true,
+      stdio: 'ignore',
+    });
+    xvfbProc.unref();
+    process.env.DISPLAY = ':99';
+    for (let i = 0; i < 25; i++) {
+      if (existsSync('/tmp/.X11-unix/X99')) {
+        displayAsegurado = true;
+        console.log('Xvfb levantado en :99 (DISPLAY=:99).');
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 function esMultimotor(tarea) {
   return (tarea.origen ?? '').startsWith('multimotor');
@@ -324,20 +372,26 @@ async function ejecutarPasos(page, tarea, datos, multimotor) {
   }
 }
 
-// Lanza un sub-motor (chromium o firefox) con sigilo. Si Firefox no está
-// instalado, intenta instalarlo una vez; si sigue sin arrancar, devuelve
-// `no_disponible` en vez de romper la corrida.
+// Lanza un sub-motor (chromium, firefox, chromium-headed o firefox-headed)
+// con sigilo. Los headed lanzan con headless:false bajo Xvfb (ver
+// asegurarDisplay). Si Firefox no está instalado, intenta instalarlo una
+// vez; si sigue sin arrancar, devuelve `no_disponible` en vez de romper la
+// corrida.
+const ARGS_HEADED = [...ARGS_LANZAMIENTO, '--disable-dev-shm-usage'];
 async function lanzarSubmotor(sub) {
-  const tipo = sub === 'firefox' ? firefox : chromium;
+  const headed = sub.endsWith('-headed');
+  const base = headed ? sub.slice(0, -'-headed'.length) : sub;
+  const tipo = base === 'firefox' ? firefox : chromium;
+  const args = headed ? ARGS_HEADED : ARGS_LANZAMIENTO;
   try {
-    return await tipo.launch({ args: ARGS_LANZAMIENTO });
+    return await tipo.launch({ headless: !headed, args });
   } catch (e) {
     const msg = String(e?.message ?? e);
-    if (sub === 'firefox' && msg.includes("Executable doesn't exist")) {
+    if (base === 'firefox' && msg.includes("Executable doesn't exist")) {
       console.log('Firefox no instalado; intentando instalarlo...');
       try {
         execSync('npx playwright install firefox', { stdio: 'inherit', timeout: 240000 });
-        return await tipo.launch({ args: ARGS_LANZAMIENTO });
+        return await tipo.launch({ headless: !headed, args });
       } catch (e2) {
         console.error('Firefox sigue sin arrancar:', String(e2?.message ?? e2).slice(0, 200));
         return null;
@@ -361,7 +415,27 @@ async function nuevoContexto(browser) {
 // sub-motor).
 async function intentarSubmotor(sub, tarea) {
   const datos = {};
-  const browser = await lanzarSubmotor(sub);
+  // Sub-motores headed (B3): sin DISPLAY no hay ventana; registrar
+  // no_disponible y seguir con el resto (no romper la corrida).
+  if (sub.endsWith('-headed') && !(await asegurarDisplay())) {
+    return {
+      paso: false,
+      noDisponible: true,
+      datos: { desafio: { motor: 'github-actions', submotor: sub, resultado: 'no_disponible', motivo: 'sin_display_xvfb', evidencia: {} } },
+      resumen: `sub-motor ${sub} no disponible (sin Xvfb/DISPLAY en el corredor)`,
+      error: 'headed_sin_display',
+    };
+  }
+  let browser;
+  try {
+    browser = await lanzarSubmotor(sub);
+  } catch (e) {
+    // El lanzamiento falló (p. ej. headed sin X): registrar el error como
+    // veredicto del sub-motor y seguir con el siguiente, sin tumbar la corrida.
+    const msg = String(e?.message ?? e).slice(0, 500);
+    datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: msg.slice(0, 120), evidencia: {} };
+    return { paso: false, datos, resumen: `fallo al lanzar github-actions/${sub}: ${msg.slice(0, 120)}`, error: msg };
+  }
   if (!browser) {
     return {
       paso: false,
