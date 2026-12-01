@@ -7,6 +7,10 @@ on:
 
 env:
   SUPA_URL: https://tpfiybpguuxskitszhmk.supabase.co
+# 2026-12-01 cruce workflows: Panteon borrado 2026-11-28; destinos vivos verificados por GET/POST
+  GOSSIP: https://miu-gossip.jaimepvicente.workers.dev/gossip
+  CANADA_EF: https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1
+  COORD_EF: https://fepyzxwyneervidlybvi.supabase.co/functions/v1
   ANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwZml5YnBndXV4c2tpdHN6aG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NjgyNTAsImV4cCI6MjEwMzM0NDI1MH0.W4V8xdyfZj6I7bj1VsfM5gjY17ZHPi8jhIJgDRpUYH0
 
 jobs:
@@ -17,27 +21,25 @@ jobs:
 
       - name: 1 — nutriente-total (fan-out 12 nodos)
         run: |
-          STATUS=$(curl -sf -o /dev/null -w "%{http_code}" \
-            "$SUPA_URL/functions/v1/nutriente-total" \
-            -H "Authorization: Bearer $ANON" \
-            -H "Content-Type: application/json") || STATUS=err
+          STATUS=$(curl -sf -X POST -o /dev/null -w "%{http_code}" \
+            "$COORD_EF/pulso" \
+            -H "Content-Type: application/json" \
+            -d '{"origen":"gh-ecosystem-pulse"}') || STATUS=err
           echo "nutriente-total: $STATUS"
 
       - name: 2 — gossip-autonomo (heartbeat mesh)
         run: |
-          STATUS=$(curl -sf -o /dev/null -w "%{http_code}" \
-            "$SUPA_URL/functions/v1/gossip-autonomo" \
-            -H "Authorization: Bearer $ANON" \
-            -H "Content-Type: application/json") || STATUS=err
+          STATUS=$(curl -sf -X POST -o /dev/null -w "%{http_code}" \
+            "$GOSSIP" \
+            -H "Content-Type: application/json" \
+            -d '{"tipo":"pulso","origen":"gh-ecosystem-pulse"}') || STATUS=err
           echo "gossip-autonomo: $STATUS"
 
       - name: 3 — ojos-y-manos hf-push (corpus → HuggingFace, cada 1h)
         run: |
           if [ $(( ${{ github.run_number }} % 4 )) -eq 0 ]; then
           STATUS=$(curl -sf -o /dev/null -w "%{http_code}" \
-            "$SUPA_URL/functions/v1/ojos-y-manos/hf-push" \
-            -H "Authorization: Bearer $ANON" \
-            -H "Content-Type: application/json") || STATUS=err
+            "$CANADA_EF/hf-push") || STATUS=err
           echo "hf-push: $STATUS"
 
           fi
@@ -45,9 +47,7 @@ jobs:
         run: |
           if [ $(( ${{ github.run_number }} % 2 )) -eq 0 ]; then
           STATUS=$(curl -sf -o /dev/null -w "%{http_code}" \
-            "$SUPA_URL/functions/v1/seed-v269" \
-            -H "Authorization: Bearer $ANON" \
-            -H "Content-Type: application/json") || STATUS=err
+            "$CANADA_EF/sincronizador-corpus") || STATUS=err
           echo "seed-v269: $STATUS"
 
           fi
@@ -55,8 +55,7 @@ jobs:
         run: |
           if [ $(( ${{ github.run_number }} % 4 )) -eq 1 ]; then
           STATUS=$(curl -sf -o /dev/null -w "%{http_code}" \
-            "$SUPA_URL/functions/v1/ojos-recursos/broadcast" \
-            -H "Authorization: Bearer $ANON") || STATUS=err
+            "$COORD_EF/miu-recursos") || STATUS=err
           echo "ojos-recursos: $STATUS"
 
           fi
