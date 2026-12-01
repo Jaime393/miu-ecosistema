@@ -32,16 +32,34 @@ observa: ningun humano resuelve nada aqui.</p>
 <div class="cf-turnstile" data-sitekey="${SITEKEY_NONINTERACTIVE}" data-callback="cbN" data-error-callback="errN" data-expired-callback="expN" data-timeout-callback="toN"></div>
 <p>Estado non-interactive: <span id="estado-noninteractive" class="estado">pendiente</span> <span id="token-noninteractive"></span></p>
 <script>
+// Telemetría de conducta (escalón de patrones, v1.1): la página observa
+// qué vio, no solo qué hicimos. Contadores pasivos de eventos + duración
+// de la sesión antes del veredicto. No interfiere con los widgets.
+// El runner/Worker la lee con window.__miuTelemetriaResumen() y la guarda
+// en senales.eventos_*_observados del intento.
+window.__miuTelemetria = { t0: Date.now(), mousemove: 0, keydown: 0, wheel: 0, click: 0, focus: 0, blur: 0, tVeredicto: null };
+['mousemove','keydown','wheel','click','focus','blur'].forEach(function(ev){
+  window.addEventListener(ev, function(){
+    var t = window.__miuTelemetria; t[ev] += 1;
+  }, { passive: true });
+});
+window.__miuTelemetriaResumen = function(){
+  var t = window.__miuTelemetria;
+  return { mousemove: t.mousemove, keydown: t.keydown, wheel: t.wheel, click: t.click,
+    focus: t.focus, blur: t.blur, duracion_ms: Date.now() - t.t0,
+    t_veredicto_ms: t.tVeredicto ? t.tVeredicto - t.t0 : null };
+};
 function setEstado(id, texto){ var el=document.getElementById(id); if(el) el.textContent=texto; }
 function setTokenLen(id, t){ var s=document.getElementById(id); if(s) s.textContent='token_len='+(t?t.length:0); }
-function cbM(t){ setEstado('estado-managed','exito'); setTokenLen('token-managed', t); }
-function cbN(t){ setEstado('estado-noninteractive','exito'); setTokenLen('token-noninteractive', t); }
-function errM(code){ setEstado('estado-managed','error:'+(code||'?')); }
-function errN(code){ setEstado('estado-noninteractive','error:'+(code||'?')); }
-function expM(){ setEstado('estado-managed','expirado'); }
-function expN(){ setEstado('estado-noninteractive','expirado'); }
-function toM(){ setEstado('estado-managed','timeout'); }
-function toN(){ setEstado('estado-noninteractive','timeout'); }
+function marcarVeredicto(){ var t=window.__miuTelemetria; if(t && t.tVeredicto===null) t.tVeredicto=Date.now(); }
+function cbM(t){ marcarVeredicto(); setEstado('estado-managed','exito'); setTokenLen('token-managed', t); }
+function cbN(t){ marcarVeredicto(); setEstado('estado-noninteractive','exito'); setTokenLen('token-noninteractive', t); }
+function errM(code){ marcarVeredicto(); setEstado('estado-managed','error:'+(code||'?')); }
+function errN(code){ marcarVeredicto(); setEstado('estado-noninteractive','error:'+(code||'?')); }
+function expM(){ marcarVeredicto(); setEstado('estado-managed','expirado'); }
+function expN(){ marcarVeredicto(); setEstado('estado-noninteractive','expirado'); }
+function toM(){ marcarVeredicto(); setEstado('estado-managed','timeout'); }
+function toN(){ marcarVeredicto(); setEstado('estado-noninteractive','timeout'); }
 </script>
 </body>
 </html>`;
@@ -50,7 +68,7 @@ export default {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/salud') {
-      return new Response(JSON.stringify({ ok: true, nodo: 'miu-turnstile-demo' }), {
+      return new Response(JSON.stringify({ ok: true, nodo: 'miu-turnstile-demo', version: '1.1-telemetria' }), {
         headers: { 'Content-Type': 'application/json' },
       });
     }

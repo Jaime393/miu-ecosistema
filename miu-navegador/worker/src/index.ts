@@ -8,6 +8,11 @@
  * github-actions son 4 (chromium, firefox, chromium-headed, firefox-headed);
  * `ghCompleto` y `quedaGithub` los exigen/contabilizan a los 4, para no
  * cerrar la tarea antes de que los headed prueben.
+ * Versión 2.3-escalon-patrones (2026-12-01): selector ε-greedy por
+ * plataforma (worker/src/selector.ts), registro de cada intento en
+ * `intentos_desafio`, sesiones con clave (sitio, sustrato) y sustrato
+ * por variable de entorno SUSTRATO (rotación §4). Cableado aplicado
+ * por generar_worker_sustrato_20261201.py (modo main).
  *
  * Lee tareas pendientes de `tareas_navegador` (Supabase Canada), las ejecuta
  * en Chromium gestionado por Cloudflare Browser Run (@cloudflare/puppeteer),
@@ -40,12 +45,14 @@
  */
 
 import puppeteer from '@cloudflare/puppeteer';
+import { elegirPerfil, limitesPermitido } from './selector';
 
 export interface Env {
   BROWSER: Fetcher; // binding del navegador (wrangler.toml: browser = { binding = "BROWSER" })
   SUPABASE_URL: string; // var (no es secreto: es la URL pública del proyecto)
   SUPABASE_SECRET_KEY: string; // SECRETO del Worker — nunca en el repo
   NAVEGADOR_SECRET: string; // SECRETO del Worker — autentica el endpoint HTTP
+  SUSTRATO: string; // var: sustrato que aporta la IP (p. ej. 'jaime.p.viccente')
 }
 
 // Dominios que el nodo puede visitar. Nada fuera de esta lista.
@@ -159,6 +166,162 @@ async function motoresProbados(env: Env, tareaId: string): Promise<Set<string>> 
   return probados;
 }
 
+// ---- Escalón de patrones (v2.3) ----
+// El sustrato es la cuenta CF que aporta la IP. Llega por [vars] SUSTRATO.
+function sustratoDe(env: Env): string {
+  return env.SUSTRATO || 'jaimepvicente';
+}
+
+// Sistema de desafío de las tareas multi-motor: todas van a la demo propia.
+const SISTEMA_DESAFIO_MULTIMOTOR = 'turnstile_managed';
+
+interface FilaIntento {
+  perfil_id: string;
+  ts: string;
+  resultado: string;
+}
+
+async function leerIntentosSistema(
+  env: Env, sistema: string, motor: string, submotor: string, sustrato: string, limite = 100,
+): Promise<FilaIntento[]> {
+  try {
+    const r = await sb(env, `intentos_desafio?sistema_desafio=eq.${encodeURIComponent(sistema)}&motor=eq.${motor}&submotor=eq.${submotor}&sustrato=eq.${encodeURIComponent(sustrato)}&order=ts.desc&limit=${limite}&select=perfil_id,ts,resultado`);
+    if (!r.ok) return [];
+    return (await r.json()) as FilaIntento[];
+  } catch {
+    return [];
+  }
+}
+
+async function leerIntentosTareaHoy(env: Env, tareaId: string, sustrato: string): Promise<{ ts: string }[]> {
+  const hoy = new Date();
+  hoy.setUTCHours(0, 0, 0, 0);
+  try {
+    const r = await sb(env, `intentos_desafio?tarea_id=eq.${tareaId}&sustrato=eq.${encodeURIComponent(sustrato)}&ts=gte.${hoy.toISOString()}&order=ts.desc&select=ts`);
+    if (!r.ok) return [];
+    return (await r.json()) as { ts: string }[];
+  } catch {
+    return [];
+  }
+}
+
+async function leerUltimoIntentoTarea(env: Env, tareaId: string): Promise<string | null> {
+  try {
+    const r = await sb(env, `intentos_desafio?tarea_id=eq.${tareaId}&order=ts.desc&limit=1&select=ts`);
+    if (!r.ok) return null;
+    const rows = (await r.json()) as { ts: string }[];
+    return rows.length > 0 ? rows[0].ts : null;
+  } catch {
+    return null;
+  }
+}
+
+async function leerSustratosCloudflare(env: Env): Promise<string[]> {
+  try {
+    const r = await sb(env, 'relay_config?clave=eq.navegador_sustratos_cloudflare&select=valor');
+    if (!r.ok) return [sustratoDe(env)];
+    const rows = (await r.json()) as { valor: string }[];
+    if (rows.length === 0) return [sustratoDe(env)];
+    const lista = JSON.parse(rows[0].valor) as string[];
+    return Array.isArray(lista) && lista.length > 0 ? lista : [sustratoDe(env)];
+  } catch {
+    return [sustratoDe(env)];
+  }
+}
+
+// ¿Puede este sustrato intentar el desafío ahora? Aplica selector + límites.
+// El perfil en cloudflare es siempre `silencioso` (el Worker es el control
+// sin comportamiento); la pausa y el agotamiento son por sustrato (§4.2 eje 4).
+async function puedeIntentarDesafio(
+  env: Env, sustrato: string,
+): Promise<{ puede: boolean; razon: string; perfil_id: string | null; semilla: number | null }> {
+  const historial = await leerIntentosSistema(env, SISTEMA_DESAFIO_MULTIMOTOR, 'cloudflare', 'chromium', sustrato);
+  const eleccion = elegirPerfil({ perfilesDisponibles: ['silencioso'], intentos: historial, rng: Math.random });
+  if (!eleccion.perfil_id) return { puede: false, razon: eleccion.razon, perfil_id: null, semilla: null };
+  return { puede: true, razon: eleccion.razon, perfil_id: eleccion.perfil_id, semilla: eleccion.semilla };
+}
+
+// Elección del intento en curso (recalculada: la semilla registrada es esta).
+async function elegirPerfilIntento(
+  env: Env, sustrato: string,
+): Promise<{ perfil_id: string | null; semilla: number | null; razon: string }> {
+  const historial = await leerIntentosSistema(env, SISTEMA_DESAFIO_MULTIMOTOR, 'cloudflare', 'chromium', sustrato);
+  return elegirPerfil({ perfilesDisponibles: ['silencioso'], intentos: historial, rng: Math.random });
+}
+
+async function sustratoYaIntento(env: Env, tareaId: string, sustrato: string): Promise<boolean> {
+  try {
+    const r = await sb(env, `intentos_desafio?tarea_id=eq.${tareaId}&sustrato=eq.${encodeURIComponent(sustrato)}&select=id&limit=1`);
+    if (!r.ok) return false;
+    const rows = (await r.json()) as unknown[];
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+// ¿Están todos los sustratos cloudflare listos (intentados o vetados) y
+// github completo? Solo entonces la tarea se cierra como necesita_humano.
+// OJO: mientras el Worker principal (jaimepvicente) siga en v2.2 sin
+// cableado, sus intentos no quedan en intentos_desafio y este cierre no se
+// activa por su lado; el cierre lo hacen el Worker principal (lógica v2.2)
+// o el runner. Al cablear el principal, este camino se activa entero.
+async function todosSustratosListos(env: Env, tareaId: string, ghCompleto: boolean): Promise<boolean> {
+  if (!ghCompleto) return false;
+  const lista = await leerSustratosCloudflare(env);
+  for (const s of lista) {
+    if (await sustratoYaIntento(env, tareaId, s)) continue;
+    const gate = await puedeIntentarDesafio(env, s);
+    if (gate.puede) return false;
+  }
+  return true;
+}
+
+function extraerCodigoError(motivo: string | null): string | null {
+  if (!motivo) return null;
+  const m = motivo.match(/error:(\d+)/);
+  return m ? m[1] : null;
+}
+
+async function registrarIntento(
+  env: Env, tarea: Tarea, resultadoId: string,
+  desafio: Record<string, unknown>, inicioMs: number,
+): Promise<void> {
+  try {
+    const sustrato = sustratoDe(env);
+    const evidencia = (desafio.evidencia ?? {}) as Record<string, unknown>;
+    const telemetria = (evidencia.telemetria ?? null) as Record<string, unknown> | null;
+    const fila = {
+      tarea_id: tarea.id,
+      resultado_id: resultadoId,
+      sitio: tarea.sitio ?? 'miu-turnstile-demo.jaimepvicente.workers.dev',
+      sistema_desafio: SISTEMA_DESAFIO_MULTIMOTOR,
+      motor: 'cloudflare',
+      submotor: 'chromium',
+      sustrato,
+      perfil_id: (desafio.perfil as string) ?? 'silencioso',
+      semilla: (desafio.semilla as number) ?? null,
+      senales: {
+        bezier: false, jitter: false, overshoot: false,
+        tecleo_lognormal: false, scroll_inercial: false,
+        dwell_ms: 3000, headed: false, stealth: false,
+        canal_chrome: false, cookies_presentes: false,
+        eventos_raton_observados: (telemetria?.mousemove as number) ?? 0,
+        eventos_teclado_observados: (telemetria?.keydown as number) ?? 0,
+        eventos_rueda_observados: (telemetria?.wheel as number) ?? 0,
+        ip_tipo: 'datacenter',
+      },
+      resultado: desafio.resultado as string,
+      codigo_error: extraerCodigoError((desafio.motivo as string) ?? null),
+      duracion_ms: inicioMs > 0 ? Date.now() - inicioMs : null,
+      evidencia,
+    };
+    await sb(env, 'intentos_desafio', { method: 'POST', body: JSON.stringify(fila) });
+  } catch {
+    // El registro no debe tumbar el resultado principal.
+  }
+}
+
 async function tomarTareaPendiente(env: Env): Promise<Tarea | null> {
   const r = await sb(
     env,
@@ -174,13 +337,24 @@ async function tomarTareaPendiente(env: Env): Promise<Tarea | null> {
       // (p. ej. `cloudflare/chromium`); comprobar con prefijo, no con el
       // nombre pelado (v2.0 lo comprobaba mal y repetía cloudflare).
       const probados = await motoresProbados(env, cand.id);
-      const cfProbado = [...probados].some((k) => k === 'cloudflare' || k.startsWith('cloudflare/'));
       const ghCompleto = GH_SUBMOTORES.every((s) => probados.has(`github-actions/${s}`));
-      if (cfProbado && ghCompleto) {
+      // Escalón de patrones: la rotación es por sustrato. Este Worker
+      // solo toma la tarea si ESTE sustrato no la intentó aún y el
+      // selector no lo veta (pausa 7 días, agotado o límites de
+      // sustrato). El cierre a necesita_humano exige github completo
+      // + todos los sustratos cloudflare intentados o vetados.
+      const sustratoToma = sustratoDe(env);
+      if (await sustratoYaIntento(env, cand.id, sustratoToma)) continue;
+      if (await todosSustratosListos(env, cand.id, ghCompleto)) {
         await actualizarTarea(env, cand, 'necesita_humano');
         continue;
       }
-      if (cfProbado) continue;
+      const gateToma = await puedeIntentarDesafio(env, sustratoToma);
+      if (!gateToma.puede) continue;
+      const hoyToma = await leerIntentosTareaHoy(env, cand.id, sustratoToma);
+      const ultimoToma = await leerUltimoIntentoTarea(env, cand.id);
+      const limiteToma = limitesPermitido({ intentosHoy: hoyToma, ultimoIntentoTs: ultimoToma });
+      if (!limiteToma.permitido) continue;
       if (cand.intentos >= MAX_INTENTOS_MULTIMOTOR) {
         await actualizarTarea(env, cand, 'necesita_humano');
         continue;
@@ -235,7 +409,7 @@ async function escribirGossip(env: Env, tarea: Tarea, resumen: string, fid: stri
     body: JSON.stringify({
       origen: 'navegador@cloudflare',
       tipo: 'navegador_resultado',
-      payload: { fid, resumen, tarea_id: tarea.id, url: tarea.url },
+      payload: { fid, resumen, tarea_id: tarea.id, url: tarea.url, sustrato: sustratoDe(env) },
       confianza: 0.95,
     }),
   });
@@ -243,21 +417,24 @@ async function escribirGossip(env: Env, tarea: Tarea, resumen: string, fid: stri
 
 // ---- Sesiones (cookies, no contraseñas) ----
 
-async function cargarSesion(env: Env, sitio: string | null) {
+async function cargarSesion(env: Env, sitio: string | null, sustrato?: string) {
   if (!sitio) return null;
-  const r = await sb(env, `sesiones_navegador?sitio=eq.${encodeURIComponent(sitio)}&select=storage_state`);
+  const s = sustrato ?? sustratoDe(env);
+  const r = await sb(env, `sesiones_navegador?sitio=eq.${encodeURIComponent(sitio)}&sustrato=eq.${encodeURIComponent(s)}&select=storage_state`);
   if (!r.ok) return null;
   const rows = (await r.json()) as { storage_state: Record<string, unknown> }[];
   return rows.length > 0 ? rows[0].storage_state : null;
 }
 
-async function guardarSesion(env: Env, sitio: string | null, storageState: Record<string, unknown>) {
+async function guardarSesion(env: Env, sitio: string | null, storageState: Record<string, unknown>, sustrato?: string) {
   if (!sitio) return;
-  await sb(env, 'sesiones_navegador?on_conflict=sitio', {
+  const s = sustrato ?? sustratoDe(env);
+  await sb(env, 'sesiones_navegador?on_conflict=sitio,sustrato', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates' },
     body: JSON.stringify({
       sitio,
+      sustrato: s,
       storage_state: storageState,
       actualizada_ts: new Date().toISOString(),
     }),
@@ -309,6 +486,7 @@ async function detectarDesafio(page: any, esperaMs = 25000): Promise<Desafio> {
           tokenLen: tokenLen(),
           iframes: document.querySelectorAll('iframe[src*="turnstile"], iframe[src*="challenges.cloudflare.com"]').length,
           titulo: document.title,
+          telemetria: (window as any).__miuTelemetriaResumen ? (window as any).__miuTelemetriaResumen() : null,
         };
       });
       ultimo = { managed: estado.managed, noninteractive: estado.noninteractive };
@@ -317,6 +495,7 @@ async function detectarDesafio(page: any, esperaMs = 25000): Promise<Desafio> {
       evidencia.estados = { ...ultimo };
       evidencia.iframes_turnstile = iframes;
       evidencia.token_len_managed = estado.tokenLen;
+      evidencia.telemetria = (estado as any).telemetria ?? null;
       const terminal = (s: string | null) =>
         s === 'exito' ||
         (typeof s === 'string' && (s.startsWith('error') || s.startsWith('expirado') || s.startsWith('timeout')));
@@ -404,6 +583,7 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
   let error: string | null = null;
   let estadoFinal = 'hecho';
   const multimotor = esMultimotor(tarea);
+  let inicioIntentoMs = 0; // escalón de patrones: duración del intento
 
   if (!dominioPermitido(tarea.url)) {
     error = `dominio no permitido: ${tarea.url}`;
@@ -415,7 +595,7 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
       const page = await browser.newPage();
 
       // Cargar sesión guardada del sitio (cookies), si existe
-      const sesion = await cargarSesion(env, tarea.sitio);
+      const sesion = await cargarSesion(env, tarea.sitio, sustratoDe(env));
       if (sesion && (sesion as any).cookies) {
         try {
           await page.setCookie(...(sesion as any).cookies);
@@ -428,6 +608,12 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
 
       if (multimotor) {
         // Modo multi-motor: observar el desafío y registrar el veredicto.
+        // Escalón de patrones: el perfil lo elige el selector (en
+        // cloudflare solo `silencioso`, el control) y el intento queda
+        // en intentos_desafio con su semilla, señales y telemetría.
+        inicioIntentoMs = Date.now();
+        const sustratoIntento = sustratoDe(env);
+        const eleccionIntento = await elegirPerfilIntento(env, sustratoIntento);
         if (tarea.pasos && tarea.pasos.length > 0) {
           await ejecutarPasos(page, tarea, datos, true);
         }
@@ -439,6 +625,8 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
           motivo: desafio.motivo ?? null,
           evidencia: desafio.evidencia,
         };
+        (datos.desafio as Record<string, unknown>).perfil = eleccionIntento.perfil_id;
+        (datos.desafio as Record<string, unknown>).semilla = eleccionIntento.semilla;
         if (!desafio.presente) {
           // No había desafío: lectura normal.
           const titulo = await page.title();
@@ -490,14 +678,22 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
       if (tarea.sitio) {
         try {
           const cookies = await page.cookies();
-          await guardarSesion(env, tarea.sitio, { cookies });
+          await guardarSesion(env, tarea.sitio, { cookies }, sustratoDe(env));
         } catch {
           // no es fatal
         }
       }
     } catch (e: any) {
       const msg = String(e?.message ?? e);
-      if (msg.includes('CAPTCHA_DETECTADO')) {
+      if (/429|rate limit/i.test(msg)) {
+        // Robustez (hallazgo xvfb B3): un rate limit del motor
+        // (Browser Rendering 429) no es un fallo de la tarea; queda
+        // pendiente para el próximo ciclo, donde otro motor/sustrato
+        // puede tomarla.
+        estadoFinal = 'pendiente';
+        error = `rate_limit_motor: ${msg.slice(0, 200)}`;
+        resumen = 'pendiente: rate limit de Browser Rendering; reintento en el próximo ciclo';
+      } else if (msg.includes('CAPTCHA_DETECTADO')) {
         estadoFinal = 'necesita_humano';
         error = 'CAPTCHA detectado; requiere intervención humana (no se resuelve por servicio externo)';
         resumen = 'necesita_humano: CAPTCHA en la página';
@@ -518,6 +714,9 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
   }
 
   const resultadoId = await escribirResultado(env, tarea, 'cloudflare', resumen, datos, error);
+  if (multimotor && datos.desafio) {
+    await registrarIntento(env, tarea, resultadoId, datos.desafio as Record<string, unknown>, inicioIntentoMs);
+  }
   await actualizarTarea(env, tarea, estadoFinal, resultadoId);
   await escribirGossip(env, tarea, resumen, fid);
 }
@@ -547,7 +746,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/salud') {
       return new Response(
-        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.2-multimotor-xvfb', motores: MOTORES_MULTIMOTOR }),
+        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.3-escalon-patrones', sustrato: sustratoDe(env), motores: MOTORES_MULTIMOTOR }),
         { headers: { 'Content-Type': 'application/json' } },
       );
     }

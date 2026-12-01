@@ -35,6 +35,47 @@ Capa 0 — Navegador real
 Solo un motor activo a la vez por tarea: el que la toma primero la marca
 `en_curso`; el otro la ve en curso y la salta.
 
+## Versión 2.3 — escalón de patrones (2026-12-01)
+
+Añade la **capa de comportamiento** y el **registro por plataforma**:
+
+- **Comportamiento** (`runner/comportamiento.mjs`, matemática propia, sin
+  dependencias): ratón con curvas Bézier cúbicas + ley de Fitts + overshoot
+  y micro-jitter gaussiano; tecleo con delays lognormales, pausas de
+  pensamiento y correcciones (nunca pegar ni `fill`); scroll inercial por
+  tramos; dwell 2–5 s. 4 perfiles versionados: `silencioso` (control),
+  `tortuga`, `normal`, `rapido`, cada uno sorteado con semilla por intento.
+  No usa `ghost-cursor-playwright` (fuga `window.mousePos` en la página).
+- **Registro** (Canada): `perfiles_comportamiento`, `intentos_desafio` y la
+  vista `resumen_patrones` (`sql/escalon_patrones.sql`). Cada intento guarda
+  (sistema, motor, submotor, sustrato, perfil, semilla, señales, resultado,
+  código de error, duración, evidencia). Los 7 intentos multi-motor previos
+  se volcaron con perfil `silencioso`.
+- **Selector ε-greedy** (ε=0,20) en Worker (`worker/src/selector.ts`) y
+  runner (`runner/selector.mjs`): explora el menos probado, explota el
+  mejor con n≥3; 3 fallos seguidos → pausa 7 días; 0 éxitos en 10 →
+  agotado; decaimiento 30 días. La pausa es por sustrato: un sustrato nuevo
+  no hereda la pausa de otro.
+- **Rotación de sustratos**: el Worker se despliega por cuenta CF (cada una
+  con su propio egress); `sesiones_navegador` pasa a clave
+  (sitio, sustrato); límites duros: máx 2 intentos por (tarea, sustrato,
+  día), mín 10 min entre intentos. Sustratos vivos: jaimepvicente,
+  dereckcito-vg16, franchescopalacios9 (ver `navegador_sustratos_cloudflare`
+  en Canada). jaime.p.viccente quedó bloqueado: su cuenta ya tiene 100/100
+  Workers del plan gratuito (error 10037); su variante está generada y
+  lista para cuando se libere un hueco.
+- **Demo con telemetría** (`demo-turnstile` v1.1): la página observa
+  contadores de `mousemove`/`keydown`/`wheel`/`click` y la duración hasta
+  el veredicto (`window.__miuTelemetriaResumen()`); el intento guarda lo
+  que la página sí vio.
+- **Robustez**: un rate limit del motor (Browser Rendering 429) deja la
+  tarea `pendiente` para reintento, no `fallo` (hallazgo del B3).
+
+Honestidad: la capa no pasa Turnstile en los motores actuales (600010 es
+IP/huella); su valor es medir cuánto pesa la conducta por plataforma y
+dejar el nodo listo para cuando el entorno cambie. Informe:
+`~/workspace/reconstruccion/escalon_patrones_construccion_20261201.md`.
+
 ## Versión 2.2 — sub-motores headed con xvfb (B3, 2026-12-01)
 
 Añade **B3 — GitHub Actions + Playwright headed bajo xvfb**: los

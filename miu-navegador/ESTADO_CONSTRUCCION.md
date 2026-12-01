@@ -232,3 +232,43 @@ bajo xvfb en GitHub Actions. Cambios:
   `version: 2.2-multimotor-xvfb`.
 - **Prueba**: solo contra la demo Turnstile propia (nunca groq.com ni
   sitios reales). Informe: `~/workspace/reconstruccion/navegador_xvfb_20261201.md`.
+
+**Prueba B3 (tarea af03c64d, run 46692187587, 2026-12-01 16:30–16:34 UTC):**
+headed funciona como máquina (Xvfb :99 levantado, 4 sub-motores GH con
+veredicto) pero NO pasa Turnstile: chromium-headed y firefox-headed dan
+el mismo 600010 que los headless. La tarea cerró `necesita_humano`.
+Incidencia: Motor A dio 429 (rate limit de Browser Rendering) en este
+intento; la tarea quedó en `fallo` y se recuperó por dispatch de Motor B.
+Ver informe `~/workspace/reconstruccion/navegador_xvfb_20261201.md`.
+
+## ACTUALIZACIÓN 2026-12-01 ~12:0x -05 — VERSIÓN 2.3 (escalón de patrones)
+
+Escalones 1–3 del diseño `~/workspace/reconstruccion/escalon_patrones_20261201.md`:
+
+- **Capa de comportamiento** (`runner/comportamiento.mjs`, ~300 líneas,
+  matemática propia): Bézier cúbica + Fitts + overshoot + jitter gaussiano;
+  tecleo lognormal con pausas y correcciones (nunca `fill`); scroll
+  inercial; dwell 2–5 s; 4 perfiles (`silencioso` control, `tortuga`,
+  `normal`, `rapido`) con semilla por intento. Sin ghost-cursor.
+  Pruebas unitarias: 21/21 (`node --test runner/prueba_comportamiento.mjs`).
+- **Registro** (Canada): `perfiles_comportamiento`, `intentos_desafio`,
+  vista `resumen_patrones` (`sql/escalon_patrones.sql`); 7 intentos previos
+  volcados con perfil `silencioso`; `sesiones_navegador` con clave
+  (sitio, sustrato).
+- **Selector ε-greedy** (ε=0,20) en `worker/src/selector.ts` y
+  `runner/selector.mjs`: pausa 7 días tras 3 fallos seguidos, agotado con
+  0/10, decaimiento 30 días, n≥3; la pausa es por sustrato.
+- **Rotación de sustratos**: Worker desplegado en franchescopalacios9 y
+  dereckcito-vg16 (v2.3, `/salud` verificado); jaime.p.viccente bloqueado
+  por el límite de 100 Workers de su cuenta (error 10037); su variante
+  está generada en `worker-sustrato/jp/` lista para desplegar.
+- **Demo con telemetría** (v1.1): contadores mousemove/keydown/wheel/click
+  en `window.__miuTelemetriaResumen()`.
+- **Robustez**: Browser Rendering 429 → tarea `pendiente` (no `fallo`).
+
+**Prueba e2e (tareas 4c2cea2d fran, 5a30fd79 dereck, demo propia,
+2026-12-01 16:50–16:51 UTC):** ambos Workers escribieron su intento con
+sustrato, perfil `silencioso` y semilla correctos; resultado `humano`
+600010; telemetría 0 eventos (el Worker no mueve ratón: esa es la
+medición). Las tareas quedaron `pendiente` para github-actions.
+Ver informe `~/workspace/reconstruccion/escalon_patrones_construccion_20261201.md`.

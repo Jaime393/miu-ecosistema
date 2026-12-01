@@ -1,6 +1,6 @@
 /**
  * miu-navegador — runner de GitHub Actions + Playwright (vía B, respaldo)
- * Versión 2.2-multimotor-xvfb (2026-12-01)
+ * Versión 2.3-escalon-patrones (2026-12-01)
  *
  * Mismo esquema de tarea que el Worker de Cloudflare: lee la tarea pendiente
  * más antigua de `tareas_navegador` (Supabase Canada), la ejecuta en Chromium
@@ -50,6 +50,8 @@ import { chromium, firefox } from 'playwright-extra';
 import stealth from 'puppeteer-extra-plugin-stealth';
 import { execSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { comportarse, leerTelemetriaDemo, muestrearPerfil, teclearHumano, crearRng } from './comportamiento.mjs';
+import { elegirPerfil, limitesPermitido } from './selector.mjs';
 
 chromium.use(stealth());
 firefox.use(stealth());
@@ -102,6 +104,13 @@ const TEXTO_CAPTCHA = /captcha|verify you are human|i'm not a robot|comprueba qu
 
 const SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed']; // en orden de intento
 const MAX_INTENTOS_MULTIMOTOR = 6;
+
+// Escalón de patrones (v2.3): el sustrato del runner es el pool compartido
+// de GitHub Actions; los perfiles disponibles incluyen conducta (el runner
+// sí simula ratón/tecleo/scroll, a diferencia del Worker).
+const SUSTRATO_RUNNER = 'github-actions';
+const PERFILES_RUNNER = ['silencioso', 'tortuga', 'normal', 'rapido'];
+const SISTEMA_DESAFIO_MULTIMOTOR = 'turnstile_managed';
 
 // Sub-motores headed (B3): necesitan un servidor X. En los corredores de
 // Actions no hay pantalla; el runner levanta Xvfb en :99 si hace falta.
@@ -178,6 +187,89 @@ async function motoresProbados(tareaId) {
   return probados;
 }
 
+// ---- Escalón de patrones (v2.3) ----
+
+async function leerIntentosSistema(sistema, motor, submotor, sustrato, limite = 100) {
+  try {
+    const r = await sb(`intentos_desafio?sistema_desafio=eq.${encodeURIComponent(sistema)}&motor=eq.${motor}&submotor=eq.${submotor}&sustrato=eq.${encodeURIComponent(sustrato)}&order=ts.desc&limit=${limite}&select=perfil_id,ts,resultado`);
+    if (!r.ok) return [];
+    return await r.json();
+  } catch {
+    return [];
+  }
+}
+
+async function leerIntentosTareaHoy(tareaId, sustrato) {
+  const hoy = new Date();
+  hoy.setUTCHours(0, 0, 0, 0);
+  try {
+    const r = await sb(`intentos_desafio?tarea_id=eq.${tareaId}&sustrato=eq.${encodeURIComponent(sustrato)}&ts=gte.${hoy.toISOString()}&order=ts.desc&select=ts`);
+    if (!r.ok) return [];
+    return await r.json();
+  } catch {
+    return [];
+  }
+}
+
+async function leerUltimoIntentoTarea(tareaId) {
+  try {
+    const r = await sb(`intentos_desafio?tarea_id=eq.${tareaId}&order=ts.desc&limit=1&select=ts`);
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows.length > 0 ? rows[0].ts : null;
+  } catch {
+    return null;
+  }
+}
+
+async function sustratoYaIntento(tareaId, sustrato) {
+  try {
+    const r = await sb(`intentos_desafio?tarea_id=eq.${tareaId}&sustrato=eq.${encodeURIComponent(sustrato)}&select=id&limit=1`);
+    if (!r.ok) return false;
+    const rows = await r.json();
+    return rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+// Elección del perfil para un sub-motor (selector ε-greedy; la pausa y el
+// agotamiento son por sustrato, §4.2 eje 4).
+async function elegirPerfilSubmotor(sub) {
+  const historial = await leerIntentosSistema(SISTEMA_DESAFIO_MULTIMOTOR, 'github-actions', sub, SUSTRATO_RUNNER);
+  return elegirPerfil({ perfilesDisponibles: PERFILES_RUNNER, intentos: historial, rng: Math.random });
+}
+
+function extraerCodigoError(motivo) {
+  if (!motivo) return null;
+  const m = motivo.match(/error:(\d+)/);
+  return m ? m[1] : null;
+}
+
+async function registrarIntento(tarea, resultadoId, desafio, registro) {
+  try {
+    const fila = {
+      tarea_id: tarea.id,
+      resultado_id: resultadoId,
+      sitio: tarea.sitio ?? 'miu-turnstile-demo.jaimepvicente.workers.dev',
+      sistema_desafio: SISTEMA_DESAFIO_MULTIMOTOR,
+      motor: 'github-actions',
+      submotor: desafio.submotor,
+      sustrato: SUSTRATO_RUNNER,
+      perfil_id: registro.perfil_id,
+      semilla: registro.semilla,
+      senales: registro.senales,
+      resultado: desafio.resultado,
+      codigo_error: extraerCodigoError(desafio.motivo ?? null),
+      duracion_ms: registro.duracion_ms,
+      evidencia: desafio.evidencia ?? {},
+    };
+    await sb('intentos_desafio', { method: 'POST', body: JSON.stringify(fila) });
+  } catch {
+    // El registro no debe tumbar el resultado principal.
+  }
+}
+
 async function tomarTarea() {
   if (TAREA_ID) {
     const r = await sb(`tareas_navegador?id=eq.${TAREA_ID}&select=*`);
@@ -205,6 +297,11 @@ async function tomarTarea() {
         await actualizarTarea(cand, 'necesita_humano');
         continue;
       }
+      // Escalón de patrones: límites duros de sustrato (máx 2 intentos
+      // por (tarea, sustrato, día); mín 10 min entre intentos de la tarea).
+      const hoyR = await leerIntentosTareaHoy(cand.id, SUSTRATO_RUNNER);
+      const ultimoR = await leerUltimoIntentoTarea(cand.id);
+      if (!limitesPermitido({ intentosHoy: hoyR, ultimoIntentoTs: ultimoR }).permitido) continue;
     }
     await sb(`tareas_navegador?id=eq.${cand.id}`, {
       method: 'PATCH',
@@ -247,20 +344,20 @@ async function escribirGossip(tarea, resumen, fid) {
   });
 }
 
-async function cargarSesion(sitio) {
+async function cargarSesion(sitio, sustrato = SUSTRATO_RUNNER) {
   if (!sitio) return null;
-  const r = await sb(`sesiones_navegador?sitio=eq.${encodeURIComponent(sitio)}&select=storage_state`);
+  const r = await sb(`sesiones_navegador?sitio=eq.${encodeURIComponent(sitio)}&sustrato=eq.${encodeURIComponent(sustrato)}&select=storage_state`);
   if (!r.ok) return null;
   const rows = await r.json();
   return rows.length > 0 ? rows[0].storage_state : null;
 }
 
-async function guardarSesion(sitio, storageState) {
+async function guardarSesion(sitio, storageState, sustrato = SUSTRATO_RUNNER) {
   if (!sitio) return;
-  await sb('sesiones_navegador?on_conflict=sitio', {
+  await sb('sesiones_navegador?on_conflict=sitio,sustrato', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates' },
-    body: JSON.stringify({ sitio, storage_state: storageState, actualizada_ts: new Date().toISOString() }),
+    body: JSON.stringify({ sitio, sustrato, storage_state: storageState, actualizada_ts: new Date().toISOString() }),
   });
 }
 
@@ -330,7 +427,7 @@ async function detectarDesafio(page, esperaMs = 25000) {
   return { presente: false, superado: false, motivo: 'sin_widget', evidencia };
 }
 
-async function ejecutarPasos(page, tarea, datos, multimotor) {
+async function ejecutarPasos(page, tarea, datos, multimotor, comportamiento = null) {
   const pasos = tarea.pasos ?? [];
   for (const paso of pasos) {
     switch (paso.accion) {
@@ -346,7 +443,12 @@ async function ejecutarPasos(page, tarea, datos, multimotor) {
       }
       case 'escribir': {
         await page.waitForSelector(paso.selector, { timeout: 15000 });
-        await page.fill(paso.selector, paso.texto);
+        if (comportamiento) {
+          // Escalón de patrones: tecleo humano (lognormal, sin fill).
+          await teclearHumano(page, comportamiento.cursor, paso.selector, paso.texto, comportamiento.tecleo, comportamiento.rng);
+        } else {
+          await page.fill(paso.selector, paso.texto);
+        }
         break;
       }
       case 'esperar': {
@@ -415,6 +517,22 @@ async function nuevoContexto(browser) {
 // sub-motor).
 async function intentarSubmotor(sub, tarea) {
   const datos = {};
+  // Escalón de patrones: el perfil lo elige el selector (por sub-motor).
+  // Si el selector veta el combo (pausa/agotado), no se lanza el navegador.
+  const eleccion = await elegirPerfilSubmotor(sub);
+  if (!eleccion.perfil_id) {
+    return {
+      paso: false,
+      noDisponible: true,
+      datos: { desafio: { motor: 'github-actions', submotor: sub, resultado: 'no_disponible', motivo: `selector:${eleccion.razon}`, evidencia: {} } },
+      resumen: `sub-motor ${sub} vetado por el selector (${eleccion.razon})`,
+      error: `selector:${eleccion.razon}`,
+    };
+  }
+  const perfilId = eleccion.perfil_id;
+  const semilla = eleccion.semilla;
+  let inicioIntento = 0;
+  let registroParcial = null;
   // Sub-motores headed (B3): sin DISPLAY no hay ventana; registrar
   // no_disponible y seguir con el resto (no romper la corrida).
   if (sub.endsWith('-headed') && !(await asegurarDisplay())) {
@@ -455,10 +573,21 @@ async function intentarSubmotor(sub, tarea) {
     }
     const page = await context.newPage();
     await page.goto(tarea.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    // Escalón de patrones: conducta del perfil antes de observar el
+    // desafío (dwell + ratón + scroll; silencioso solo espera).
+    inicioIntento = Date.now();
+    const conducta = await comportarse(page, perfilId, semilla);
+    let comportamientoCtx = null;
+    if (perfilId !== 'silencioso') {
+      const muestreo = muestrearPerfil(perfilId, semilla);
+      comportamientoCtx = { tecleo: muestreo.tecleo, cursor: conducta.cursor, rng: crearRng(semilla ^ 0x5f3759df) };
+    }
     if (tarea.pasos && tarea.pasos.length > 0) {
-      await ejecutarPasos(page, tarea, datos, true);
+      await ejecutarPasos(page, tarea, datos, true, comportamientoCtx);
     }
     const desafio = await detectarDesafio(page);
+    const telemetria = await leerTelemetriaDemo(page);
+    if (telemetria) desafio.evidencia.telemetria = telemetria;
     datos.desafio = {
       motor: 'github-actions',
       submotor: sub,
@@ -466,24 +595,49 @@ async function intentarSubmotor(sub, tarea) {
       motivo: desafio.motivo ?? null,
       evidencia: desafio.evidencia,
     };
+    datos.desafio.perfil = perfilId;
+    datos.desafio.semilla = semilla;
+    registroParcial = {
+      perfil_id: perfilId,
+      semilla,
+      senales: {
+        bezier: perfilId !== 'silencioso',
+        jitter: perfilId !== 'silencioso',
+        overshoot: perfilId !== 'silencioso',
+        tecleo_lognormal: false,
+        scroll_inercial: perfilId !== 'silencioso',
+        dwell_ms: conducta?.dwell_ms ?? null,
+        headed: sub.endsWith('-headed'),
+        stealth: true,
+        canal_chrome: false,
+        cookies_presentes: !!sesion,
+        eventos_raton_observados: telemetria?.mousemove ?? conducta?.eventos.mousemove ?? 0,
+        eventos_teclado_observados: telemetria?.keydown ?? conducta?.eventos.keydown ?? 0,
+        eventos_rueda_observados: telemetria?.wheel ?? conducta?.eventos.wheel ?? 0,
+        ip_tipo: 'datacenter',
+      },
+      duracion_ms: Date.now() - inicioIntento,
+    };
     if (!desafio.presente) {
       const titulo = await page.title();
       datos.titulo = titulo;
-      return { paso: true, datos, resumen: `lectura sin desafio (${sub}): ${titulo}`, error: null };
+      return { paso: true, datos, registro: registroParcial, resumen: `lectura sin desafio (${sub}): ${titulo}`, error: null };
     }
     if (desafio.superado) {
-      return { paso: true, datos, resumen: `desafio superado (managed, sin puzzle) en github-actions/${sub}`, error: null };
+      return { paso: true, datos, registro: registroParcial, resumen: `desafio superado (managed, sin puzzle) en github-actions/${sub}`, error: null };
     }
     return {
       paso: false,
       datos,
+      registro: registroParcial,
       resumen: `desafio no superado en github-actions/${sub} (${desafio.motivo})`,
       error: `desafio no superado en github-actions/${sub} (${desafio.motivo})`,
     };
   } catch (e) {
     const msg = String(e?.message ?? e).slice(0, 500);
     datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: msg.slice(0, 120), evidencia: {} };
-    return { paso: false, datos, resumen: `fallo en github-actions/${sub}: ${msg.slice(0, 120)}`, error: msg };
+    if (registroParcial) registroParcial.duracion_ms = inicioIntento > 0 ? Date.now() - inicioIntento : null;
+    return { paso: false, datos, registro: registroParcial, resumen: `fallo en github-actions/${sub}: ${msg.slice(0, 120)}`, error: msg };
   } finally {
     try {
       await browser.close();
@@ -523,6 +677,9 @@ async function main() {
       console.log(`Probando sub-motor ${sub}...`);
       const intento = await intentarSubmotor(sub, tarea);
       ultimoResultadoId = await escribirResultado(tarea, intento.resumen, intento.datos, intento.error);
+      if (intento.registro && intento.datos.desafio) {
+        await registrarIntento(tarea, ultimoResultadoId, intento.datos.desafio, intento.registro);
+      }
       ultimoResumen = intento.resumen;
       console.log(`Sub-motor ${sub}: ${intento.resumen}`);
       if (intento.paso) {

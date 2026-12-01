@@ -19,3 +19,4 @@ crons = ["*/10 * * * *"]
 
 [vars]
 SUPABASE_URL = "https://fxmupxpwzzxnjcscpyuw.supabase.co"
+SUSTRATO = "jaimepvicente"
