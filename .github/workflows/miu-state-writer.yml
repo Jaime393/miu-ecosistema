@@ -6,6 +6,8 @@ on:
 
 env:
   P: https://tpfiybpguuxskitszhmk.supabase.co/functions/v1
+# 2026-12-01 cruce workflows: Panteon borrado 2026-11-28; destinos vivos verificados por GET/POST
+  CANADA_EF: https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1
   A: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwZml5YnBndXV4c2tpdHN6aG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NjgyNTAsImV4cCI6MjEwMzM0NDI1MH0.W4V8xdyfZj6I7bj1VsfM5gjY17ZHPi8jhIJgDRpUYH0
 
 jobs:
@@ -22,7 +24,7 @@ jobs:
       - name: fetch estado vivo
         id: estado
         run: |
-          ESTADO=$(curl -sf $P/contexto-global -H "Authorization: Bearer $A" 2>/dev/null || echo '{"error":"unreachable"}')
+          ESTADO=$(curl -sf $CANADA_EF/metabolismo/estado 2>/dev/null || echo '{"error":"unreachable"}')
           echo "data=$ESTADO" >> $GITHUB_OUTPUT
 
       - name: write observable state
