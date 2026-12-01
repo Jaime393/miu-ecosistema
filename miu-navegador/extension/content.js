@@ -51,22 +51,24 @@
 
   function mostrarOverlay(texto) {
     etiqueta.textContent = texto || 'trabajando…';
+    montarOverlay();
     host.style.display = 'block';
   }
 
   function ocultarOverlay() {
     host.style.display = 'none';
+    // El host sale del DOM al ocultar: en reposo la extensión no deja
+    // ningún nodo en el árbol principal (paso 6: antes se montaba al
+    // cargar, oculto pero presente y enumerable como hijo del body).
+    if (host.isConnected) host.remove();
   }
 
   function montarOverlay() {
     const padre = document.body || document.documentElement;
     if (padre && !host.isConnected) padre.appendChild(host);
   }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', montarOverlay, { once: true });
-  } else {
-    montarOverlay();
-  }
+  // Sin montaje al cargar: el overlay solo existe mientras actúa (y hoy
+  // el worker nunca lo muestra: en reposo, cero nodos en el DOM).
 
   // ---- Lecturas de la página ----
 
@@ -113,8 +115,12 @@
         iframes.push(src.slice(0, SRC_MAX));
       }
     });
+    // Longitud del token del widget managed (null si no hay token):
+    // el mando B la usa como evidencia, igual que el runner.
+    const tokenInput = document.querySelector('input[name="cf-turnstile-response"]');
+    const token_len_managed = tokenInput ? tokenInput.value.length : null;
     const presente = iframes.length > 0 || managed !== null || noninteractive !== null;
-    return { managed, noninteractive, iframes, presente };
+    return { managed, noninteractive, iframes, token_len_managed, presente };
   }
 
   function comprobarSesion() {
