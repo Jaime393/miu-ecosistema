@@ -1,0 +1,21 @@
+# miu-gossip — Canal canónico de gossip del ecosistema MIU (Cloudflare Worker)
+# Recrea la Edge Function `gossip-autonomo`, que NO EXISTE en ningún proyecto
+# vivo (404 en Canada y en Coord; solo vivía en el Panteón borrado).
+# Despliegue: `npx wrangler deploy` (necesita token CF con permiso de escritura)
+# Secretos (NUNCA aquí, solo con `wrangler secret put` o la API de Cloudflare):
+#   SUPABASE_SECRET_KEY — clave secreta de Canada (sb_secret_)
+#   NAVEGADOR_SECRET    — secreto compartido; es OPCIONAL en POST /gossip
+#                         (los workflows viejos no mandan secreto; sin él la
+#                         fila se acepta con confianza 0.5 y origen
+#                         "gossip-anonimo"). El mismo de miu-navegador y
+#                         miu-telegram, ya en relay_config.
+# Vars (no son secretos):
+#   SUPABASE_URL        — https://fxmupxpwzzxnjcscpyuw.supabase.co
+
+name = "miu-gossip"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SUPABASE_URL = "https://fxmupxpwzzxnjcscpyuw.supabase.co"
