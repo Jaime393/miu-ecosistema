@@ -35,6 +35,18 @@ Capa 0 — Navegador real
 Solo un motor activo a la vez por tarea: el que la toma primero la marca
 `en_curso`; el otro la ve en curso y la salta.
 
+## Versión 2.2 — sub-motores headed con xvfb (B3, 2026-12-01)
+
+Añade **B3 — GitHub Actions + Playwright headed bajo xvfb**: los
+sub-motores `chromium-headed` y `firefox-headed` lanzan el navegador en
+modo CON VENTANA. Los corredores ubuntu-latest no tienen pantalla: el
+propio runner levanta Xvfb en :99 si no hay DISPLAY; si no hay Xvfb, el
+sub-motor registra `no_disponible` (`sin_display_xvfb`) y la corrida sigue.
+El workflow NO cambia (sin `xvfb-run` en el YAML). Hipótesis: headed
+cambia la huella headless→headed; si Turnstile sigue dando 600010, la
+señal dominante es la IP, no el modo de ventana. Informe de la prueba:
+`~/workspace/reconstruccion/navegador_xvfb_20261201.md`.
+
 ## Versión 2.0 — navegador multi-motor (2026-12-01)
 
 Una tarea con origen `multimotor*` (por ahora solo pruebas de desafío) no se
