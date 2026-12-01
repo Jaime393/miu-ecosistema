@@ -1,0 +1,1 @@
+{"description":"Vigilante autonomo de salud de claves LLM MIU — Worker Cloudflare que prueba los pools de Coord y Canada y escribe solo veredictos","devDependencies":{"@cloudflare/workers-types":"^5.20261129.1","typescript":"^7.0.2","wrangler":"^4.0.0"},"name":"miu-vigilante","private":true,"scripts":{"deploy":"wrangler deploy","dev":"wrangler dev"},"version":"1.0.0"}
