@@ -13,6 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PANT: https://tpfiybpguuxskitszhmk.supabase.co
+      CANADA: https://fxmupxpwzzxnjcscpyuw.supabase.co
+      CANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ4bXVweHB3enp4bmpjc2NweXV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEwNDI0ODAsImV4cCI6MjEwNjYxODQ4MH0.ZZufFEVdFvtnD7OKUTwJ6cE4nCdy1XtgkPGCcCevjuQ
+      COORD: https://fepyzxwyneervidlybvi.supabase.co
+      COORDANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZlcHl6eHd5bmVlcnZpZGx5YnZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDc1NTQsImV4cCI6MjEwNTQyMzU1NH0.S6meOse3Xfq2d9k5nO4fjL3tseQOzvPNAsubGa0gl6k
       PANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwZml5YnBndXV4c2tpdHN6aG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NjgyNTAsImV4cCI6MjEwMzM0NDI1MH0.W4V8xdyfZj6I7bj1VsfM5gjY17ZHPi8jhIJgDRpUYH0
       REPO: Jaime393/miu-ecosistema
       GH_TOKEN: ${{ github.token }}
@@ -42,17 +46,19 @@ jobs:
           set +e
           panta() { curl -s --retry 2 --retry-delay 3 --max-time 15 "$PANT/rest/v1/relay_config?clave=eq.$1&select=valor" -H "apikey: $PANON" -H "Authorization: Bearer $PANON" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['valor'] if d else '')" 2>/dev/null; }
           sembrar() { curl -s --retry 2 --retry-delay 3 --max-time 15 -X POST "$PANT/rest/v1/relay_config?on_conflict=clave" -H "apikey: $PANON" -H "Authorization: Bearer $PANON" -H 'Content-Type: application/json' -H 'Prefer: resolution=merge-duplicates,return=minimal' -d "[{\"clave\":\"$1\",\"valor\":\"$2\"}]" >/dev/null; }
-          ACT=$(panta hf_token_activo)
+          cana() { curl -s --retry 2 --retry-delay 3 --max-time 15 "$CANADA/rest/v1/relay_config?clave=eq.$1&select=valor" -H "apikey: $CANON" -H "Authorization: Bearer $CANON" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['valor'] if d else '')" 2>/dev/null; }
+          sembrar_cana() { curl -s --retry 2 --retry-delay 3 --max-time 15 -X POST "$CANADA/rest/v1/relay_config?on_conflict=clave" -H "apikey: $CANON" -H "Authorization: Bearer $CANON" -H 'Content-Type: application/json' -H 'Prefer: resolution=merge-duplicates,return=minimal' -d "[{\"clave\":\"$1\",\"valor\":\"$2\"}]" >/dev/null; }
+          ACT=$(cana hf_token_jaime363_write)
           CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 12 "https://huggingface.co/api/whoami-v2" -H "Authorization: Bearer $ACT")
-          echo "hf_token_activo: HTTP $CODE"
+          echo "hf_token_jaime363_write: HTTP $CODE"
           if [ "$CODE" = "401" ]; then
             echo "token muerto -> rotando desde el pool"
-            for K in hf_token hf_token_nuevo hf_token_3 hf_token_write hf_token_push; do
-              CAND=$(panta $K); [ -z "$CAND" ] && continue
+            for K in hf_token_jaime363_write hf_token_jaime363_read hf_token_jaime363_fine; do
+              CAND=$(cana $K); [ -z "$CAND" ] && continue
               C=$(curl -s -o /dev/null -w "%{http_code}" --max-time 12 "https://huggingface.co/api/whoami-v2" -H "Authorization: Bearer $CAND")
               echo "candidato $K: HTTP $C"
               if [ "$C" = "200" ]; then
-                sembrar hf_token_activo "$CAND"
+                sembrar_cana hf_token_activo "$CAND"
                 echo "ROTADO: hf_token_activo <- $K"
                 curl -s --retry 2 --max-time 15 -X POST "$PANT/rest/v1/gossip_log" -H "apikey: $PANON" -H "Authorization: Bearer $PANON" -H 'Content-Type: application/json' -H 'Prefer: return=minimal' -d "[{\"tipo\":\"autocura_hf_rotado\",\"origen\":\"miu-autocura\",\"destino\":\"panteon\",\"k_i_estado\":\"no_evaluado\",\"payload\":\"hf_token_activo murio (401), rotado desde $K\",\"ts\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}]" >/dev/null
                 break
@@ -64,10 +70,19 @@ jobs:
         run: |
           set +e
           panta() { curl -s --retry 2 --retry-delay 3 --max-time 15 "$PANT/rest/v1/relay_config?clave=eq.$1&select=valor" -H "apikey: $PANON" -H "Authorization: Bearer $PANON" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['valor'] if d else '')" 2>/dev/null; }
-          VTOK=$(panta vercel_token_4)
+          coord() { curl -s --retry 2 --retry-delay 3 --max-time 15 "$COORD/rest/v1/relay_config?clave=eq.$1&select=valor" -H "apikey: $COORDANON" -H "Authorization: Bearer $COORDANON" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['valor'] if d else '')" 2>/dev/null; }
+          # tokens Vercel vivos de Coord (cuenta jaime.p.viccente, equipo miu16): probar [1], [3], [4] en orden
+          VTOK=""
+          for IDX in 1 3 4; do
+            CAND=$(coord vercel_tokens | IDX=$IDX python3 -c "import sys,json,os; print(json.load(sys.stdin)[int(os.environ['IDX'])])" 2>/dev/null)
+            [ -z "$CAND" ] && continue
+            C=$(curl -s -o /dev/null -w "%{http_code}" --max-time 12 "https://api.vercel.com/v2/user" -H "Authorization: Bearer $CAND" 2>/dev/null)
+            echo "vercel_tokens[$IDX]: HTTP $C"
+            if [ "$C" = "200" ]; then VTOK="$CAND"; break; fi
+          done
           [ -z "$VTOK" ] && echo "sin token vercel, skip" && exit 0
           gossip() { curl -s --retry 2 --max-time 15 -X POST "$PANT/rest/v1/gossip_log" -H "apikey: $PANON" -H "Authorization: Bearer $PANON" -H 'Content-Type: application/json' -H 'Prefer: return=minimal' -d "[{\"tipo\":\"$1\",\"origen\":\"miu-autocura\",\"destino\":\"vercel\",\"k_i_estado\":\"no_evaluado\",\"payload\":\"$2\",\"ts\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}]" >/dev/null; }
-          # familia colmena (cuenta del token_4): salud + auto-redeploy a produccion
+          # familia colmena (cuenta jaime.p.viccente, equipo miu16, tokens Coord [1]/[3]/[4]): salud + auto-redeploy a produccion
           PROY=$(curl -s --retry 2 --max-time 25 "https://api.vercel.com/v9/projects?limit=100" -H "Authorization: Bearer $VTOK" | python3 -c "import sys,json; d=json.load(sys.stdin); [print(p['name']) for p in d.get('projects',[]) if 'colmena' in p['name']]" 2>/dev/null)
           REPARADAS=0; VIVAS=0
           for P in $PROY; do
