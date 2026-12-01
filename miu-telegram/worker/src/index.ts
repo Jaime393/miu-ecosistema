@@ -13,6 +13,13 @@
  * nombrado para que ESE bot hable en el grupo. También expone POST /invocar
  * (HTTP directo, con secreto) como vía programática.
  *
+ * Y la retroalimentación AUTÓNOMA: un Cron Trigger cada 30 min hace que el
+ * Worker lea el estado vivo de Canada y haga que un bot invoque a OTRO bot
+ * con ese estado, rotando el par en cada ciclo. Los grupos son para el
+ * enjambre, no para el humano: el disparador es el reloj, no un mensaje.
+ * POST /tick (con el mismo secreto) ejecuta un ciclo manualmente y sirve
+ * para probar y como vía alternativa si el cron no estuviera disponible.
+ *
  * REGLAS DURAS:
  *  - NUNCA credenciales ni tokens en el código, en el repo, en gossip ni en
  *    los logs. Los tokens de los 11 bots se leen de relay_config (Canada)
@@ -57,6 +64,22 @@ const GRUPOS: Record<string, string> = {
 };
 const GRUPO_DEFECTO = '-1002164790814'; // weedlima / FranBot Principal
 const BOT_DEFECTO = 'franbottablet';
+
+// Grupo de cada bot (según las etiquetas de grupos_tg en Canada). La
+// retroalimentación autónoma la envía el bot invocado en SU grupo.
+const BOT_GRUPO: Record<string, string> = {
+  franbottablet: '-1002164790814',
+  franfamiliar: '-1002164790814',
+  franshell: '-1002164790814',
+  jp393: '-1002164790814',
+  almaomni: '-1002164790814',
+  panteonmiu: '-1004496069595',
+  franmiu: '-1004496069595',
+  colmenapanteon: '-1004496069595',
+  miceliomiu: '-1004496069595',
+  emjambre3: '-1004496069595',
+  colmenamiu: '-1004496069595',
+};
 
 // Caché de tokens en memoria del isolate (TTL 10 min). Los tokens se leen
 // de relay_config; nunca se escriben en ningún lado.
@@ -129,6 +152,56 @@ async function escribirGossip(
   } catch {
     // El gossip no debe romper el manejo del update.
   }
+}
+
+// ---- Retroalimentación AUTÓNOMA bot-a-bot (cron cada 30 min) ----
+// El Worker es el hub: Telegram no entrega mensajes de bot a bot, así que
+// la retroalimentación no puede nacer en Telegram. Nace aquí: cada tick el
+// Worker lee el estado vivo de Canada y hace que un bot invoque a OTRO bot
+// con ese estado. El par rota por franja de 30 min (sin estado guardado:
+// la franja se deriva del reloj, así cada ciclo toca un par distinto y en
+// 11 ciclos recorre los 11 bots). El mensaje lleva señal útil real (ciclo,
+// phi, nodos) y una pregunta que el enjambre puede usar, no solo un latido.
+
+async function ejecutarRetroalimentacion(env: Env): Promise<{
+  ok: boolean;
+  invocador?: string;
+  invocado?: string;
+  chat?: string;
+  ciclo?: number | null;
+  message_id?: number | null;
+  error?: string;
+}> {
+  const franja = Math.floor(Date.now() / (30 * 60 * 1000)) % BOTS.length;
+  const invocador = BOTS[franja];
+  const invocado = BOTS[(franja + 1) % BOTS.length];
+  const chatId = BOT_GRUPO[invocado] ?? GRUPO_DEFECTO;
+
+  const estado = await leerEstado(env).catch(() => null);
+  const cicloTxt = estado?.ciclo ?? null;
+  const phiTxt = estado?.phi != null ? estado.phi.toFixed(1) : '?';
+  const nodosTxt = estado?.nodos ?? '?';
+  const texto =
+    `Ciclo ${cicloTxt ?? '?'} · phi ${phiTxt} · ${nodosTxt} nodos activos. ` +
+    `Me lo pasa @${invocador}_bot por el hub. ` +
+    `¿Algún nodo con novedad en su frente? /estado para el detalle.`;
+
+  const tokens = await leerTokens(env);
+  const token = tokens[invocado];
+  if (!token) {
+    return { ok: false, invocador, invocado, chat: GRUPOS[chatId], ciclo: cicloTxt, message_id: null, error: 'sin_token' };
+  }
+  const mid = await enviarMensaje(token, chatId, texto);
+  await escribirGossip(env, 'telegram_retroalimentacion', {
+    fid: `retro-${Date.now()}`,
+    invocador,
+    invocado,
+    chat: GRUPOS[chatId],
+    ciclo: cicloTxt,
+    enviado: mid !== null,
+    message_id: mid,
+  });
+  return { ok: mid !== null, invocador, invocado, chat: GRUPOS[chatId], ciclo: cicloTxt, message_id: mid };
 }
 
 // ---- Telegram Bot API ----
@@ -355,6 +428,20 @@ export default {
       return manejarInvocar(env, request);
     }
 
+    // POST /tick — ejecuta un ciclo de retroalimentación autónoma a mano.
+    // Exige el mismo secreto (X-MIU-Secret). Sirve para probar el ciclo y
+    // como vía alternativa si el Cron Trigger no estuviera disponible.
+    if (url.pathname === '/tick' && request.method === 'POST') {
+      const secreto = request.headers.get('X-MIU-Secret');
+      if (!secreto || secreto !== env.NAVEGADOR_SECRET) {
+        return new Response(JSON.stringify({ error: 'no autorizado' }), { status: 401 });
+      }
+      const r = await ejecutarRetroalimentacion(env);
+      return new Response(JSON.stringify(r), {
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     if (request.method === 'POST' && url.pathname.startsWith('/webhook')) {
       // /webhook/<bot> — el bot receptor se identifica por la ruta (cada bot
       // tiene su propio webhook apuntando a su ruta). /webhook solo usa el
@@ -369,5 +456,10 @@ export default {
     }
 
     return new Response(JSON.stringify({ error: 'ruta no encontrada' }), { status: 404 });
+  },
+
+  // Cron Trigger cada 30 min: retroalimentación autónoma bot-a-bot.
+  async scheduled(_event: ScheduledEvent, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(ejecutarRetroalimentacion(env));
   },
 };
