@@ -21,3 +21,4 @@ jobs:
           CANADA_ANON: ${{ secrets.CANADA_ANON }}
           COORD_SECRET: ${{ secrets.COORD_SECRET }}
           HF_WRITE_TOKEN: ${{ secrets.HF_WRITE_TOKEN }}
+# re-registro del cron 2026-12-01 10:06 UTC (7 huecos sin disparar)
