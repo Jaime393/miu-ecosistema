@@ -72,7 +72,7 @@ jobs:
               {\"clave\":\"oracle_ask_v28_url\",\"valor\":\"MUERTO_404: oracle-ask-v28-miu4.vercel.app (deployment no existe)\"},
               {\"clave\":\"oracle_ask_v27_url\",\"valor\":\"MUERTO_404: oracle-ask-v27-miu4.vercel.app (deployment no existe)\"},
               {\"clave\":\"oracle_ask_v26_url\",\"valor\":\"MUERTO_404: oracle-ask-v26-miu4.vercel.app (deployment no existe)\"},
-              {\"clave\":\"oracle_ask_v24_url\",\"valor\":\"MUERTO: fepyzxwyneervidlybvi.supabase.co/functions/v1/oracle-ask-v24 (edge function caida)\"},
+              {\"clave\":\"oracle_ask_v24_url\",\"valor\":\"https://fepyzxwyneervidlybvi.supabase.co/functions/v1/oracle-ask-v24\"},
               {\"clave\":\"oracle_orquestador_url\",\"valor\":\"$ORACLE_FIN\"},
               {\"clave\":\"oracle_fallback_url\",\"valor\":\"$ORACLE_FIN\"},
               {\"clave\":\"buscar_corpus_url\",\"valor\":\"MUERTO_404: buscar-corpus-miu4.vercel.app — pendiente redeploy o deprecacion\"},
