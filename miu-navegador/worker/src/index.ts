@@ -4,6 +4,10 @@
  * ya probados (las claves son `motor/submotor`; v2.0 comprobaba el nombre
  * pelado y repetía cloudflare sin cerrar la tarea) y clasifica los estados
  * de error con prefijo (`error:CODIGO` de Turnstile).
+ * Versión 2.2-multimotor-xvfb (2026-12-01): los sub-motores de
+ * github-actions son 4 (chromium, firefox, chromium-headed, firefox-headed);
+ * `ghCompleto` y `quedaGithub` los exigen/contabilizan a los 4, para no
+ * cerrar la tarea antes de que los headed prueben.
  *
  * Lee tareas pendientes de `tareas_navegador` (Supabase Canada), las ejecuta
  * en Chromium gestionado por Cloudflare Browser Run (@cloudflare/puppeteer),
@@ -88,6 +92,9 @@ const TEXTO_CAPTCHA = /captcha|verify you are human|i'm not a robot|comprueba qu
 // El sub-motor se registra en datos.desafio.submotor (el campo `motor` de
 // resultados_navegador solo admite cloudflare | github-actions | termux).
 const MOTORES_MULTIMOTOR = ['cloudflare', 'github-actions'];
+// Sub-motores de github-actions (v2.2: + headed con xvfb). La tarea solo se
+// considera probada por github-actions cuando los 4 dejaron veredicto.
+const GH_SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed'];
 const MAX_INTENTOS_MULTIMOTOR = 6;
 
 function esMultimotor(tarea: Tarea): boolean {
@@ -168,7 +175,7 @@ async function tomarTareaPendiente(env: Env): Promise<Tarea | null> {
       // nombre pelado (v2.0 lo comprobaba mal y repetía cloudflare).
       const probados = await motoresProbados(env, cand.id);
       const cfProbado = [...probados].some((k) => k === 'cloudflare' || k.startsWith('cloudflare/'));
-      const ghCompleto = probados.has('github-actions/chromium') && probados.has('github-actions/firefox');
+      const ghCompleto = GH_SUBMOTORES.every((s) => probados.has(`github-actions/${s}`));
       if (cfProbado && ghCompleto) {
         await actualizarTarea(env, cand, 'necesita_humano');
         continue;
@@ -442,7 +449,7 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
         } else {
           // ¿Quedan motores por probar?
           const probados = await motoresProbados(env, tarea.id);
-          const quedaGithub = !probados.has('github-actions/chromium') && !probados.has('github-actions/firefox') && !probados.has('github-actions');
+          const quedaGithub = GH_SUBMOTORES.some((s) => !probados.has(`github-actions/${s}`));
           if (quedaGithub) {
             estadoFinal = 'pendiente';
             error = `desafio no superado en cloudflare (${desafio.motivo}); reintentando con github-actions`;
@@ -540,7 +547,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/salud') {
       return new Response(
-        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.1-multimotor', motores: MOTORES_MULTIMOTOR }),
+        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.2-multimotor-xvfb', motores: MOTORES_MULTIMOTOR }),
         { headers: { 'Content-Type': 'application/json' } },
       );
     }
