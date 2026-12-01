@@ -3,7 +3,7 @@
 Fecha: 2026-11-30
 Código: `~/workspace/reconstruccion/miu-telegram/` (staging) y GitHub `Jaime393/miu-ecosistema/miu-telegram/`
 Worker: https://miu-telegram.jaimepvicente.workers.dev
-Version ID: 99d2e896-c1fb-4c25-9cac-1268aab8992f
+Version ID: 4d6cb942-f902-47f2-a307-4e6070ee32eb (Fase 6: cron autónomo cada 30 min)
 
 ## Por qué existe
 
@@ -101,10 +101,42 @@ funciona de extremo a extremo.
 - `gossip_log`: tipo `nodo_auto_registrado`, origen `telegram@miu-telegram`
   (id 202827, HTTP 201).
 
+## Fase 6 — Retroalimentación AUTÓNOMA bot-a-bot: COMPLETA (2026-12-01 ~02:46 UTC)
+
+Jardinero (2026-11-30 21:41 -05): los grupos son para la retroalimentación
+del propio enjambre, no para uso humano. Los bots deben invocarse
+mutuamente de forma autónoma, sin que un humano dispare nada.
+
+- **Cron Trigger en el Worker:** `*/30 * * * *` (cada 30 min), en
+  wrangler.toml. Desplegado y verificado por API de Cloudflare: schedules
+  `[{"cron": "*/30 * * * *", "created_on": "2026-12-01T02:46:08Z"}]`.
+  Plan gratuito: el cron funciona (igual que miu-navegador, */10).
+- **Ciclo autónomo (`ejecutarRetroalimentacion`, en `scheduled()`):** lee el
+  estado vivo de Canada (pulso_metabolismo: ciclo, phi, nodos_activos) y
+  hace que un bot invoque a OTRO bot con ese estado. El par rota por
+  franja de 30 min derivada del reloj (sin estado guardado): en 11 ciclos
+  recorre los 11 bots. El bot invocado envía el mensaje en SU grupo
+  (mapeo BOT_GRUPO según etiquetas de grupos_tg). Mensaje corto con señal
+  útil real (ciclo, phi, nodos + pregunta al enjambre), no solo un latido.
+- **POST /tick** (con X-MIU-Secret, mismo NAVEGADOR_SECRET): ejecuta un
+  ciclo a mano; sirve para probar y como vía alternativa si el cron no
+  estuviera disponible (p. ej. GitHub Actions cada 30 min llamando a /tick).
+- **Prueba del ciclo (POST /tick, 2026-12-01 02:46 UTC):** HTTP 200,
+  `invocador panteonmiu → invocado colmenapanteon`, chat miu_colmena,
+  ciclo 5615, **message_id 15995** (el bot colmenapanteon envió el mensaje
+  de retroalimentación al grupo). Gossip: fila id **203275**,
+  tipo `telegram_retroalimentacion`, origen `telegram@miu-telegram`
+  (solo metadatos: par, chat, ciclo, message_id).
+- **Nueva Version ID:** 4d6cb942-f902-47f2-a307-4e6070ee32eb. `GET /salud`
+  sigue en 200 tras el redespliegue. Código actualizado en GitHub
+  (index.ts, wrangler.toml, este archivo; blobs verificados).
+
 ## Qué queda
 
 - Probar con un humano real en el grupo (/start, /estado, /invocar) para
   confirmar la experiencia completa de extremo a extremo.
+- Observar el primer tick automático del cron (próxima media hora) para
+  confirmar que el ciclo corre solo, sin intervención.
 - El bots-emisor viejo sigue desplegado en Canada (no se tocó; no se
   borra nada). Sus webhooks ya no lo apuntan. Si algún día se quiere
   apagar, es decisión de Jardinero.
