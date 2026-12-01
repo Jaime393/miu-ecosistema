@@ -2,14 +2,15 @@
 
 La hebra dentro de la página: siente el DOM y el desafío, y (desde el
 paso 3) actúa con eventos de confianza. Motor-extensión del ecosistema
-MIU. Pasos 0–2 construidos: esqueleto + sentir. Sin actuar todavía.
+MIU. Pasos 0–7 construidos: esqueleto + sentir + actuar + mando vía A +
+sesiones + endurecer + mando vía B.
 
 ## Arquitectura
 
 | Pieza | Archivo | Qué hace |
 |---|---|---|
-| Manifiesto | `manifest.json` | MV3. Permisos: `debugger`, `scripting`, `storage`, `cookies`, `tabs`, `webNavigation`. `host_permissions`: solo la allowlist del motor (13 dominios, sin groq.com, sin `<all_urls>`). `key`: pública RSA 2048 → ID estable. Sin `externally_connectable`. Sin `web_accessible_resources`. |
-| Service worker | `background.js` | El cerebro (module worker). Guarda la config en `chrome.storage.session`. Coordina puertos con los content scripts. Bucle de tareas (esqueleto). Expone `globalThis.__miuExtension = { configurar, ejecutarTarea, estado, sentir }`. |
+| Manifiesto | `manifest.json` | MV3. Permisos: `debugger`, `scripting`, `storage`, `cookies`, `tabs`, `webNavigation`, `alarms` (solo el sondeo B). `host_permissions`: solo la allowlist del motor (13 dominios, sin groq.com, sin `<all_urls>`). `key`: pública RSA 2048 → ID estable. Sin `externally_connectable`. Sin `web_accessible_resources`. |
+| Service worker | `background.js` | El cerebro (module worker). Guarda la config en `chrome.storage.session`. Coordina puertos con los content scripts. Bucle de tareas. Expone `globalThis.__miuExtension = { configurar, ejecutarTarea, estado, sentir, sondearAhora, iniciarMandoB, pararMandoB }`. Con `mandoB:true` sondea él mismo `tareas_navegador` (paso 7, apagado por defecto). Devuelve `dwell_ms` y `eventos` del lote en el resultado de `ejecutarTarea` (paso 6). |
 | Content script | `content.js` | Mundo ISOLATED, `document_idle`. Siente la página y responde `{ tipo: 'sentir' }` por el puerto. Overlay mínimo en shadow DOM, oculto por defecto. |
 | Motor de entrada | `input.js` | **Real (paso 3, entregado en paralelo).** Capa de comportamiento trasladada a CDP por `chrome.debugger`: `ejecutarAccion(tabId, paso, perfilId, semilla)`, `ejecutarLote`, perfiles Bézier/Fitts. Lanza si el paso falla; `background.js` registra el fallo y detiene la tarea (`fallo-paso`). |
 | Sesiones | `sesiones.js` | **Real (paso 5, entregado en paralelo).** Solo `chrome.cookies`: `presentar(storageState)`, `leerTarro(sitio)`, `sesionViva(sitio)` + conversores Playwright ↔ chrome.cookies. Sin Supabase: la lectura/escritura en `sesiones_navegador` es del llamador. |
