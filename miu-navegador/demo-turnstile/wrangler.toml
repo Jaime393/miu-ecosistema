@@ -1,0 +1,8 @@
+# miu-turnstile-demo — Worker en Cloudflare (banco de pruebas del navegador)
+# Despliegue: `npx wrangler deploy` con CLOUDFLARE_API_TOKEN y
+# CLOUDFLARE_ACCOUNT_ID en el entorno (nunca en este archivo).
+# URL: https://miu-turnstile-demo.jaimepvicente.workers.dev
+
+name = "miu-turnstile-demo"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"

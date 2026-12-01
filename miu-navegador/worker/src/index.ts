@@ -1,11 +1,20 @@
 /**
  * miu-navegador — Worker en Cloudflare Browser Run (vía A, principal)
+ * Versión 2.0-multimotor (2026-12-01)
  *
  * Lee tareas pendientes de `tareas_navegador` (Supabase Canada), las ejecuta
  * en Chromium gestionado por Cloudflare Browser Run (@cloudflare/puppeteer),
  * y escribe el resultado en `resultados_navegador` + una fila de gossip.
  *
- * REGLAS DURAS (del diseño):
+ * NOVEDAD v2 — modo multi-motor (tareas con origen `multimotor*`):
+ * Una tarea de desafío NO se resuelve con un solo motor: se reintenta por
+ * los motores en orden (cloudflare → github-actions) y cada intento registra
+ * en `datos.desafio` si el desafío se superó solo (managed, sin puzzle) o
+ * pidió humano. El motor que ya probó una tarea no la repite: se consulta
+ * `resultados_navegador` antes de tomarla. Si ningún motor la supera, la
+ * tarea pasa a `necesita_humano` con el veredicto de cada motor.
+ *
+ * REGLAS DURAS (del diseño, sin cambio):
  *  - NUNCA credenciales ni tokens en el código, en el repo, en gossip ni en
  *    los resultados. Las credenciales se leen de relay_config en tiempo de
  *    ejecución, con la clave secreta de Supabase guardada como secreto del
@@ -14,8 +23,11 @@
  *  - Endpoint autenticado: POST /tarea exige cabecera X-MIU-Secret con el
  *    secreto NAVEGADOR_SECRET (secreto del Worker).
  *  - Allowlist de dominios: solo se visitan dominios permitidos.
- *  - CAPTCHA: si aparece, la tarea pasa a `necesita_humano`. No se resuelve
- *    con servicios externos. Nunca.
+ *    (groq.com NO está en la lista; no se agrega en esta versión.)
+ *  - CAPTCHA: en tareas normales, si aparece, la tarea pasa a
+ *    `necesita_humano`. No se resuelve con servicios externos. Nunca.
+ *    En tareas multi-motor SOLO SE OBSERVA el desafío (si pasa solo o pide
+ *    humano); no se hace clic en el widget ni se resuelve nada.
  *  - Aditivo: el nodo SUMA, no poda ni reescribe estados. No marca tokens
  *    como muertos en ningún lado.
  */
@@ -67,6 +79,25 @@ const SELECTORES_CAPTCHA = [
 ];
 const TEXTO_CAPTCHA = /captcha|verify you are human|i'm not a robot|comprueba que eres humano|verifica que eres humano/i;
 
+// ---- Multi-motor (v2) ----
+
+// Motores del ecosistema, en orden de intento para tareas multi-motor.
+// El sub-motor se registra en datos.desafio.submotor (el campo `motor` de
+// resultados_navegador solo admite cloudflare | github-actions | termux).
+const MOTORES_MULTIMOTOR = ['cloudflare', 'github-actions'];
+const MAX_INTENTOS_MULTIMOTOR = 6;
+
+function esMultimotor(tarea: Tarea): boolean {
+  return (tarea.origen ?? '').startsWith('multimotor');
+}
+
+interface Desafio {
+  presente: boolean;
+  superado: boolean;
+  motivo?: string;
+  evidencia: Record<string, unknown>;
+}
+
 type Paso =
   | { accion: 'ir'; url: string }
   | { accion: 'clic'; selector: string }
@@ -99,21 +130,50 @@ function sb(env: Env, path: string, init?: RequestInit): Promise<Response> {
   });
 }
 
+// Motores que ya intentaron esta tarea (por resultados previos). El id de
+// motor es `motor` + submotor de datos.desafio (p. ej. github-actions/firefox).
+async function motoresProbados(env: Env, tareaId: string): Promise<Set<string>> {
+  const probados = new Set<string>();
+  try {
+    const r = await sb(env, `resultados_navegador?tarea_id=eq.${tareaId}&select=motor,datos`);
+    if (!r.ok) return probados;
+    const rows = (await r.json()) as { motor: string; datos: Record<string, unknown> }[];
+    for (const row of rows) {
+      const d = (row.datos?.desafio ?? {}) as Record<string, unknown>;
+      const sub = typeof d.submotor === 'string' ? d.submotor : '';
+      probados.add(sub ? `${row.motor}/${sub}` : row.motor);
+    }
+  } catch {
+    // si no se puede leer, asumir ninguno (el intento se repetirá; no es fatal)
+  }
+  return probados;
+}
+
 async function tomarTareaPendiente(env: Env): Promise<Tarea | null> {
   const r = await sb(
     env,
-    'tareas_navegador?estado=eq.pendiente&order=creada_ts.asc&limit=1',
+    'tareas_navegador?estado=eq.pendiente&order=creada_ts.asc&limit=5',
   );
   if (!r.ok) throw new Error(`leer tareas: HTTP ${r.status}`);
   const rows = (await r.json()) as Tarea[];
-  if (rows.length === 0) return null;
-  const tarea = rows[0];
-  // Marcar en_curso (solo un motor a la vez por tarea: el que la toma primero)
-  await sb(env, `tareas_navegador?id=eq.${tarea.id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ estado: 'en_curso', intentos: tarea.intentos + 1 }),
-  });
-  return tarea;
+  for (const cand of rows) {
+    if (esMultimotor(cand)) {
+      // No repetir un motor que ya probó esta tarea; si ya no quedan
+      // motores, la tarea se cierra como necesita_humano (con veredictos).
+      const probados = await motoresProbados(env, cand.id);
+      if (probados.has('cloudflare')) continue;
+      if (cand.intentos >= MAX_INTENTOS_MULTIMOTOR) {
+        await actualizarTarea(env, cand, 'necesita_humano');
+        continue;
+      }
+    }
+    await sb(env, `tareas_navegador?id=eq.${cand.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ estado: 'en_curso', intentos: cand.intentos + 1 }),
+    });
+    return cand;
+  }
+  return null;
 }
 
 async function escribirResultado(
@@ -185,7 +245,7 @@ async function guardarSesion(env: Env, sitio: string | null, storageState: Recor
   });
 }
 
-// ---- Ejecución de una tarea en el navegador ----
+// ---- Detección de desafíos (solo observación, nunca clic ni resolución) ----
 
 async function hayCaptcha(page: any): Promise<boolean> {
   for (const sel of SELECTORES_CAPTCHA) {
@@ -205,10 +265,70 @@ async function hayCaptcha(page: any): Promise<boolean> {
   return false;
 }
 
+// Observa un desafío Turnstile en la página durante `esperaMs` y devuelve
+// si pasó solo (managed, sin puzzle) o pidió humano. NUNCA hace clic en el
+// widget ni escribe en él. La evidencia es solo texto y longitudes: el token
+// del desafío no se guarda (solo si está presente y su longitud).
+// El veredicto se toma sobre el widget `managed` (el que importa para un
+// login real); el `non-interactive` queda como evidencia secundaria.
+async function detectarDesafio(page: any, esperaMs = 25000): Promise<Desafio> {
+  const inicio = Date.now();
+  const evidencia: Record<string, unknown> = {};
+  let ultimo: Record<string, string | null> = { managed: 'pendiente', noninteractive: 'pendiente' };
+  let iframes = 0;
+  while (Date.now() - inicio < esperaMs) {
+    try {
+      const estado = await page.evaluate(() => {
+        const txt = (id: string) => document.getElementById(id)?.textContent?.trim() ?? null;
+        const tokenLen = () => {
+          const inp = document.querySelector('input[name="cf-turnstile-response"]') as HTMLInputElement | null;
+          return inp ? inp.value.length : null;
+        };
+        return {
+          managed: txt('estado-managed'),
+          noninteractive: txt('estado-noninteractive'),
+          tokenLen: tokenLen(),
+          iframes: document.querySelectorAll('iframe[src*="turnstile"], iframe[src*="challenges.cloudflare.com"]').length,
+          titulo: document.title,
+        };
+      });
+      ultimo = { managed: estado.managed, noninteractive: estado.noninteractive };
+      iframes = estado.iframes;
+      evidencia.titulo = estado.titulo;
+      evidencia.estados = { ...ultimo };
+      evidencia.iframes_turnstile = iframes;
+      evidencia.token_len_managed = estado.tokenLen;
+      const terminal = (s: string | null) => s === 'exito' || s === 'error' || s === 'expirado' || s === 'timeout';
+      if (terminal(ultimo.managed)) {
+        const ok = ultimo.managed === 'exito';
+        return {
+          presente: true,
+          superado: ok,
+          motivo: ok ? undefined : `managed=${ultimo.managed}`,
+          evidencia,
+        };
+      }
+    } catch {
+      // reintentar en el siguiente ciclo
+    }
+    await new Promise((res) => setTimeout(res, 2000));
+  }
+  if (iframes > 0 || ultimo.managed !== 'pendiente' || ultimo.noninteractive !== 'pendiente') {
+    return {
+      presente: true,
+      superado: false,
+      motivo: `sin_exito_tras_espera managed=${ultimo.managed} noninteractive=${ultimo.noninteractive}`,
+      evidencia,
+    };
+  }
+  return { presente: false, superado: false, motivo: 'sin_widget', evidencia };
+}
+
 async function ejecutarPasos(
   page: any,
   tarea: Tarea,
   datos: Record<string, unknown>,
+  multimotor: boolean,
 ): Promise<void> {
   const pasos = tarea.pasos ?? [];
   for (const paso of pasos) {
@@ -248,7 +368,9 @@ async function ejecutarPasos(
         break;
       }
     }
-    if (await hayCaptcha(page)) {
+    // En tareas normales, un CAPTCHA corta la tarea. En multi-motor la
+    // detección final (detectarDesafio) es la que decide; no se corta aquí.
+    if (!multimotor && (await hayCaptcha(page))) {
       throw new Error('CAPTCHA_DETECTADO');
     }
   }
@@ -260,6 +382,7 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
   let resumen = '';
   let error: string | null = null;
   let estadoFinal = 'hecho';
+  const multimotor = esMultimotor(tarea);
 
   if (!dominioPermitido(tarea.url)) {
     error = `dominio no permitido: ${tarea.url}`;
@@ -281,28 +404,65 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
       }
 
       await page.goto(tarea.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      if (await hayCaptcha(page)) throw new Error('CAPTCHA_DETECTADO');
 
-      if (!tarea.pasos || tarea.pasos.length === 0) {
-        // Lectura por defecto: título + primer h1 + fragmento de texto
-        const titulo = await page.title();
-        datos.titulo = titulo;
-        try {
-          datos.h1 = await page.evaluate(() => document.querySelector('h1')?.innerText ?? null);
-        } catch {
-          datos.h1 = null;
+      if (multimotor) {
+        // Modo multi-motor: observar el desafío y registrar el veredicto.
+        if (tarea.pasos && tarea.pasos.length > 0) {
+          await ejecutarPasos(page, tarea, datos, true);
         }
-        try {
-          datos.fragmento = await page.evaluate(
-            () => document.body?.innerText?.replace(/\s+/g, ' ').slice(0, 500) ?? null,
-          );
-        } catch {
-          datos.fragmento = null;
+        const desafio = await detectarDesafio(page);
+        datos.desafio = {
+          motor: 'cloudflare',
+          submotor: 'chromium',
+          resultado: desafio.superado ? 'superado' : 'humano',
+          motivo: desafio.motivo ?? null,
+          evidencia: desafio.evidencia,
+        };
+        if (!desafio.presente) {
+          // No había desafío: lectura normal.
+          const titulo = await page.title();
+          datos.titulo = titulo;
+          resumen = `lectura sin desafio: ${titulo}`;
+        } else if (desafio.superado) {
+          resumen = 'desafio superado (managed, sin puzzle) en cloudflare';
+        } else {
+          // ¿Quedan motores por probar?
+          const probados = await motoresProbados(env, tarea.id);
+          const quedaGithub = !probados.has('github-actions/chromium') && !probados.has('github-actions/firefox') && !probados.has('github-actions');
+          if (quedaGithub) {
+            estadoFinal = 'pendiente';
+            error = `desafio no superado en cloudflare (${desafio.motivo}); reintentando con github-actions`;
+            resumen = 'desafio no superado en cloudflare; pasa a github-actions';
+          } else {
+            estadoFinal = 'necesita_humano';
+            error = `desafio no superado por ningun motor (${desafio.motivo}); requiere humano`;
+            resumen = 'desafio no superado por ningun motor';
+          }
         }
-        resumen = `lectura: ${titulo}`;
       } else {
-        await ejecutarPasos(page, tarea, datos);
-        resumen = `tarea ${tarea.tipo} ejecutada: ${Object.keys(datos).length} campos extraídos`;
+        if (await hayCaptcha(page)) throw new Error('CAPTCHA_DETECTADO');
+
+        if (!tarea.pasos || tarea.pasos.length === 0) {
+          // Lectura por defecto: título + primer h1 + fragmento de texto
+          const titulo = await page.title();
+          datos.titulo = titulo;
+          try {
+            datos.h1 = await page.evaluate(() => document.querySelector('h1')?.innerText ?? null);
+          } catch {
+            datos.h1 = null;
+          }
+          try {
+            datos.fragmento = await page.evaluate(
+              () => document.body?.innerText?.replace(/\s+/g, ' ').slice(0, 500) ?? null,
+            );
+          } catch {
+            datos.fragmento = null;
+          }
+          resumen = `lectura: ${titulo}`;
+        } else {
+          await ejecutarPasos(page, tarea, datos, false);
+          resumen = `tarea ${tarea.tipo} ejecutada: ${Object.keys(datos).length} campos extraídos`;
+        }
       }
 
       // Guardar sesión actualizada (cookies) para el sitio
@@ -365,9 +525,10 @@ export default {
   async fetch(request: Request, env: Env, _ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/salud') {
-      return new Response(JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare' }), {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return new Response(
+        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.0-multimotor', motores: MOTORES_MULTIMOTOR }),
+        { headers: { 'Content-Type': 'application/json' } },
+      );
     }
     if (url.pathname === '/tarea' && request.method === 'POST') {
       const secreto = request.headers.get('X-MIU-Secret');

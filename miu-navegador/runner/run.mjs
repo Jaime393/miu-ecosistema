@@ -1,25 +1,46 @@
 /**
  * miu-navegador — runner de GitHub Actions + Playwright (vía B, respaldo)
+ * Versión 2.0-multimotor (2026-12-01)
  *
  * Mismo esquema de tarea que el Worker de Cloudflare: lee la tarea pendiente
  * más antigua de `tareas_navegador` (Supabase Canada), la ejecuta en Chromium
  * real (Playwright), y escribe el resultado en `resultados_navegador` + gossip.
  *
+ * NOVEDAD v2 — modo multi-motor (tareas con origen `multimotor*`):
+ * La tarea se intenta por los sub-motores en orden (chromium → firefox, con
+ * sigilo) y cada intento registra en `datos.desafio` si el desafío se superó
+ * solo (managed, sin puzzle) o pidió humano. Un sub-motor que ya probó una
+ * tarea no la repite (se consulta `resultados_navegador`). Si ningún motor
+ * la supera, la tarea pasa a `necesita_humano` con el veredicto de cada motor.
+ *
+ * Sigilo (gratuito, sin servicios externos): `playwright-extra` + plugin
+ * stealth (oculta las marcas de automatización: navigator.webdriver,
+ * plugins, idiomas, etc.), agente de usuario real, ventana real y zona
+ * horaria es-ES/America/Lima. Firefox es un segundo motor con otra huella.
+ *
  * Uso en GitHub Actions (workflow .github/workflows/navegador.yml):
  *   env: SUPABASE_URL, SUPABASE_SECRET_KEY (GitHub Secrets), TAREA_ID (opcional)
  *
- * REGLAS DURAS (del diseño):
+ * REGLAS DURAS (del diseño, sin cambio):
  *  - NUNCA credenciales ni tokens en el código, en el repo, en gossip ni en
  *    los resultados. La clave secreta llega por variable de entorno (secreto
  *    de GitHub Actions), nunca se escribe en ningún archivo ni se imprime.
  *  - Las sesiones guardadas son cookies, no contraseñas.
  *  - Allowlist de dominios: solo se visitan dominios permitidos.
- *  - CAPTCHA: si aparece, la tarea pasa a `necesita_humano`. No se resuelve
- *    con servicios externos. Nunca.
+ *    (groq.com NO está en la lista; no se agrega en esta versión.)
+ *  - CAPTCHA: en tareas normales, si aparece, la tarea pasa a
+ *    `necesita_humano`. No se resuelve con servicios externos. Nunca.
+ *    En tareas multi-motor SOLO SE OBSERVA el desafío (si pasa solo o pide
+ *    humano); no se hace clic en el widget ni se resuelve nada.
  *  - Aditivo: el nodo SUMA, no poda ni reescribe estados.
  */
 
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright-extra';
+import stealth from 'puppeteer-extra-plugin-stealth';
+import { execSync } from 'node:child_process';
+
+chromium.use(stealth());
+firefox.use(stealth());
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
@@ -65,6 +86,20 @@ const SELECTORES_CAPTCHA = [
 ];
 const TEXTO_CAPTCHA = /captcha|verify you are human|i'm not a robot|comprueba que eres humano|verifica que eres humano/i;
 
+// ---- Multi-motor (v2) ----
+
+const SUBMOTORES = ['chromium', 'firefox']; // en orden de intento
+const MAX_INTENTOS_MULTIMOTOR = 6;
+
+function esMultimotor(tarea) {
+  return (tarea.origen ?? '').startsWith('multimotor');
+}
+
+// Agente de usuario y contexto realistas (iguales para los dos sub-motores).
+const UA_REAL =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const ARGS_LANZAMIENTO = ['--no-sandbox', '--disable-blink-features=AutomationControlled'];
+
 // ---- Cliente Supabase (REST) ----
 
 async function sb(path, init) {
@@ -80,22 +115,56 @@ async function sb(path, init) {
   return r;
 }
 
+async function motoresProbados(tareaId) {
+  const probados = new Set();
+  try {
+    const r = await sb(`resultados_navegador?tarea_id=eq.${tareaId}&select=motor,datos`);
+    if (!r.ok) return probados;
+    const rows = await r.json();
+    for (const row of rows) {
+      const d = row.datos?.desafio ?? {};
+      const sub = typeof d.submotor === 'string' ? d.submotor : '';
+      probados.add(sub ? `${row.motor}/${sub}` : row.motor);
+    }
+  } catch {}
+  return probados;
+}
+
 async function tomarTarea() {
-  const query = TAREA_ID
-    ? `tareas_navegador?id=eq.${TAREA_ID}&select=*`
-    : 'tareas_navegador?estado=eq.pendiente&order=creada_ts.asc&limit=1&select=*';
-  const r = await sb(query);
+  if (TAREA_ID) {
+    const r = await sb(`tareas_navegador?id=eq.${TAREA_ID}&select=*`);
+    if (!r.ok) throw new Error(`leer tarea: HTTP ${r.status}`);
+    const rows = await r.json();
+    if (rows.length === 0) return null;
+    const tarea = rows[0];
+    if (tarea.estado !== 'en_curso') {
+      await sb(`tareas_navegador?id=eq.${tarea.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ estado: 'en_curso', intentos: (tarea.intentos || 0) + 1 }),
+      });
+    }
+    return tarea;
+  }
+  const r = await sb('tareas_navegador?estado=eq.pendiente&order=creada_ts.asc&limit=5&select=*');
   if (!r.ok) throw new Error(`leer tareas: HTTP ${r.status}`);
   const rows = await r.json();
-  if (rows.length === 0) return null;
-  const tarea = rows[0];
-  if (tarea.estado !== 'en_curso') {
-    await sb(`tareas_navegador?id=eq.${tarea.id}`, {
+  for (const cand of rows) {
+    if (esMultimotor(cand)) {
+      const probados = await motoresProbados(cand.id);
+      const quedan = SUBMOTORES.some((s) => !probados.has(`github-actions/${s}`));
+      if (!quedan) continue; // esta ya la probaron los dos sub-motores
+      if ((cand.intentos || 0) >= MAX_INTENTOS_MULTIMOTOR) {
+        await actualizarTarea(cand, 'necesita_humano');
+        continue;
+      }
+    }
+    await sb(`tareas_navegador?id=eq.${cand.id}`, {
       method: 'PATCH',
-      body: JSON.stringify({ estado: 'en_curso', intentos: (tarea.intentos || 0) + 1 }),
+      body: JSON.stringify({ estado: 'en_curso', intentos: (cand.intentos || 0) + 1 }),
     });
+    return cand;
   }
-  return tarea;
+  return null;
 }
 
 async function escribirResultado(tarea, resumen, datos, error) {
@@ -147,7 +216,7 @@ async function guardarSesion(sitio, storageState) {
   });
 }
 
-// ---- Ejecución ----
+// ---- Detección de desafíos (solo observación, nunca clic ni resolución) ----
 
 async function hayCaptcha(page) {
   for (const sel of SELECTORES_CAPTCHA) {
@@ -163,7 +232,57 @@ async function hayCaptcha(page) {
   return false;
 }
 
-async function ejecutarPasos(page, tarea, datos) {
+// Igual que en el Worker: observa el Turnstile durante `esperaMs` y dice si
+// pasó solo (managed, sin puzzle) o pidió humano. Nunca hace clic en el
+// widget. El token del desafío no se guarda (solo si está presente y su
+// longitud). El veredicto se toma sobre el widget `managed`.
+async function detectarDesafio(page, esperaMs = 25000) {
+  const inicio = Date.now();
+  const evidencia = {};
+  let ultimo = { managed: 'pendiente', noninteractive: 'pendiente' };
+  let iframes = 0;
+  const terminal = (s) => s === 'exito' || s === 'error' || s === 'expirado' || s === 'timeout';
+  while (Date.now() - inicio < esperaMs) {
+    try {
+      const estado = await page.evaluate(() => {
+        const txt = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
+        const tokenLen = () => {
+          const inp = document.querySelector('input[name="cf-turnstile-response"]');
+          return inp ? inp.value.length : null;
+        };
+        return {
+          managed: txt('estado-managed'),
+          noninteractive: txt('estado-noninteractive'),
+          tokenLen: tokenLen(),
+          iframes: document.querySelectorAll('iframe[src*="turnstile"], iframe[src*="challenges.cloudflare.com"]').length,
+          titulo: document.title,
+        };
+      });
+      ultimo = { managed: estado.managed, noninteractive: estado.noninteractive };
+      iframes = estado.iframes;
+      evidencia.titulo = estado.titulo;
+      evidencia.estados = { ...ultimo };
+      evidencia.iframes_turnstile = iframes;
+      evidencia.token_len_managed = estado.tokenLen;
+      if (terminal(ultimo.managed)) {
+        const ok = ultimo.managed === 'exito';
+        return { presente: true, superado: ok, motivo: ok ? undefined : `managed=${ultimo.managed}`, evidencia };
+      }
+    } catch {}
+    await page.waitForTimeout(2000);
+  }
+  if (iframes > 0 || ultimo.managed !== 'pendiente' || ultimo.noninteractive !== 'pendiente') {
+    return {
+      presente: true,
+      superado: false,
+      motivo: `sin_exito_tras_espera managed=${ultimo.managed} noninteractive=${ultimo.noninteractive}`,
+      evidencia,
+    };
+  }
+  return { presente: false, superado: false, motivo: 'sin_widget', evidencia };
+}
+
+async function ejecutarPasos(page, tarea, datos, multimotor) {
   const pasos = tarea.pasos ?? [];
   for (const paso of pasos) {
     switch (paso.accion) {
@@ -201,7 +320,100 @@ async function ejecutarPasos(page, tarea, datos) {
         break;
       }
     }
-    if (await hayCaptcha(page)) throw new Error('CAPTCHA_DETECTADO');
+    if (!multimotor && (await hayCaptcha(page))) throw new Error('CAPTCHA_DETECTADO');
+  }
+}
+
+// Lanza un sub-motor (chromium o firefox) con sigilo. Si Firefox no está
+// instalado, intenta instalarlo una vez; si sigue sin arrancar, devuelve
+// `no_disponible` en vez de romper la corrida.
+async function lanzarSubmotor(sub) {
+  const tipo = sub === 'firefox' ? firefox : chromium;
+  try {
+    return await tipo.launch({ args: ARGS_LANZAMIENTO });
+  } catch (e) {
+    const msg = String(e?.message ?? e);
+    if (sub === 'firefox' && msg.includes("Executable doesn't exist")) {
+      console.log('Firefox no instalado; intentando instalarlo...');
+      try {
+        execSync('npx playwright install firefox', { stdio: 'inherit', timeout: 240000 });
+        return await tipo.launch({ args: ARGS_LANZAMIENTO });
+      } catch (e2) {
+        console.error('Firefox sigue sin arrancar:', String(e2?.message ?? e2).slice(0, 200));
+        return null;
+      }
+    }
+    throw e;
+  }
+}
+
+async function nuevoContexto(browser) {
+  return browser.newContext({
+    userAgent: UA_REAL,
+    viewport: { width: 1366, height: 768 },
+    locale: 'es-ES',
+    timezoneId: 'America/Lima',
+  });
+}
+
+// Un intento de un sub-motor sobre una tarea multi-motor. Devuelve el
+// veredicto y los datos; el resultado se escribe aparte (un resultado por
+// sub-motor).
+async function intentarSubmotor(sub, tarea) {
+  const datos = {};
+  const browser = await lanzarSubmotor(sub);
+  if (!browser) {
+    return {
+      paso: false,
+      noDisponible: true,
+      datos: { desafio: { motor: 'github-actions', submotor: sub, resultado: 'no_disponible', motivo: 'firefox_no_instalado', evidencia: {} } },
+      resumen: `sub-motor ${sub} no disponible (Firefox no instalable en el runner)`,
+      error: 'firefox_no_disponible',
+    };
+  }
+  try {
+    const context = await nuevoContexto(browser);
+    const sesion = await cargarSesion(tarea.sitio);
+    if (sesion && sesion.cookies) {
+      try {
+        await context.addCookies(sesion.cookies);
+      } catch {}
+    }
+    const page = await context.newPage();
+    await page.goto(tarea.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (tarea.pasos && tarea.pasos.length > 0) {
+      await ejecutarPasos(page, tarea, datos, true);
+    }
+    const desafio = await detectarDesafio(page);
+    datos.desafio = {
+      motor: 'github-actions',
+      submotor: sub,
+      resultado: desafio.superado ? 'superado' : 'humano',
+      motivo: desafio.motivo ?? null,
+      evidencia: desafio.evidencia,
+    };
+    if (!desafio.presente) {
+      const titulo = await page.title();
+      datos.titulo = titulo;
+      return { paso: true, datos, resumen: `lectura sin desafio (${sub}): ${titulo}`, error: null };
+    }
+    if (desafio.superado) {
+      return { paso: true, datos, resumen: `desafio superado (managed, sin puzzle) en github-actions/${sub}`, error: null };
+    }
+    return {
+      paso: false,
+      datos,
+      resumen: `desafio no superado en github-actions/${sub} (${desafio.motivo})`,
+      error: `desafio no superado en github-actions/${sub} (${desafio.motivo})`,
+    };
+  } catch (e) {
+    const msg = String(e?.message ?? e).slice(0, 500);
+    datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: msg.slice(0, 120), evidencia: {} };
+    return { paso: false, datos, resumen: `fallo en github-actions/${sub}: ${msg.slice(0, 120)}`, error: msg };
+  } finally {
+    try {
+      await browser.close();
+    } catch {}
   }
 }
 
@@ -213,75 +425,117 @@ async function main() {
   }
   console.log(`Tarea ${tarea.id} (${tarea.tipo}): ${tarea.url}`);
   const fid = `navegador-${tarea.id.slice(0, 8)}-${Date.now()}`;
+  const multimotor = esMultimotor(tarea);
+
+  if (!dominioPermitido(tarea.url)) {
+    const resultadoId = await escribirResultado(tarea, `dominio no permitido: ${tarea.url}`, {}, `dominio no permitido: ${tarea.url}`);
+    await actualizarTarea(tarea, 'fallo', resultadoId);
+    await escribirGossip(tarea, `fallo: dominio no permitido`, fid);
+    console.log('Resultado: dominio no permitido (estado: fallo)');
+    return;
+  }
+
+  if (multimotor) {
+    // Modo multi-motor: probar los sub-motores que falten, en orden.
+    const probados = await motoresProbados(tarea.id);
+    let estadoFinal = null;
+    let ultimoResumen = '';
+    let ultimoResultadoId = null;
+    for (const sub of SUBMOTORES) {
+      if (probados.has(`github-actions/${sub}`)) {
+        console.log(`Sub-motor ${sub} ya probó esta tarea; se salta.`);
+        continue;
+      }
+      console.log(`Probando sub-motor ${sub}...`);
+      const intento = await intentarSubmotor(sub, tarea);
+      ultimoResultadoId = await escribirResultado(tarea, intento.resumen, intento.datos, intento.error);
+      ultimoResumen = intento.resumen;
+      console.log(`Sub-motor ${sub}: ${intento.resumen}`);
+      if (intento.paso) {
+        estadoFinal = 'hecho';
+        break;
+      }
+    }
+    if (!estadoFinal) {
+      const probadosAhora = await motoresProbados(tarea.id);
+      if (!probadosAhora.has('cloudflare')) {
+        estadoFinal = 'pendiente';
+        ultimoResumen += '; pasa a cloudflare';
+      } else {
+        estadoFinal = 'necesita_humano';
+        ultimoResumen += '; ningun motor lo supero';
+      }
+    }
+    await actualizarTarea(tarea, estadoFinal, ultimoResultadoId);
+    await escribirGossip(tarea, ultimoResumen, fid);
+    console.log(`Resultado: ${ultimoResumen} (estado: ${estadoFinal})`);
+    return;
+  }
+
+  // ---- Tarea normal (comportamiento v1, sin cambio) ----
   const datos = {};
   let resumen = '';
   let error = null;
   let estadoFinal = 'hecho';
 
-  if (!dominioPermitido(tarea.url)) {
-    error = `dominio no permitido: ${tarea.url}`;
-    estadoFinal = 'fallo';
-  } else {
-    let browser = null;
-    try {
-      browser = await chromium.launch({ args: ['--no-sandbox'] });
-      const context = await browser.newContext();
-      // Cargar sesión guardada del sitio (cookies), si existe
-      const sesion = await cargarSesion(tarea.sitio);
-      if (sesion && sesion.cookies) {
-        try {
-          await context.addCookies(sesion.cookies);
-        } catch {}
-      }
-      const page = await context.newPage();
-      await page.goto(tarea.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-      if (await hayCaptcha(page)) throw new Error('CAPTCHA_DETECTADO');
+  let browser = null;
+  try {
+    browser = await chromium.launch({ args: ARGS_LANZAMIENTO });
+    const context = await nuevoContexto(browser);
+    const sesion = await cargarSesion(tarea.sitio);
+    if (sesion && sesion.cookies) {
+      try {
+        await context.addCookies(sesion.cookies);
+      } catch {}
+    }
+    const page = await context.newPage();
+    await page.goto(tarea.url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (await hayCaptcha(page)) throw new Error('CAPTCHA_DETECTADO');
 
-      if (!tarea.pasos || tarea.pasos.length === 0) {
-        const titulo = await page.title();
-        datos.titulo = titulo;
-        try {
-          datos.h1 = await page.evaluate(() => document.querySelector('h1')?.innerText ?? null);
-        } catch {
-          datos.h1 = null;
-        }
-        try {
-          datos.fragmento = await page.evaluate(
-            () => document.body?.innerText?.replace(/\s+/g, ' ').slice(0, 500) ?? null,
-          );
-        } catch {
-          datos.fragmento = null;
-        }
-        resumen = `lectura: ${titulo}`;
-      } else {
-        await ejecutarPasos(page, tarea, datos);
-        resumen = `tarea ${tarea.tipo} ejecutada: ${Object.keys(datos).length} campos extraídos`;
+    if (!tarea.pasos || tarea.pasos.length === 0) {
+      const titulo = await page.title();
+      datos.titulo = titulo;
+      try {
+        datos.h1 = await page.evaluate(() => document.querySelector('h1')?.innerText ?? null);
+      } catch {
+        datos.h1 = null;
       }
+      try {
+        datos.fragmento = await page.evaluate(
+          () => document.body?.innerText?.replace(/\s+/g, ' ').slice(0, 500) ?? null,
+        );
+      } catch {
+        datos.fragmento = null;
+      }
+      resumen = `lectura: ${titulo}`;
+    } else {
+      await ejecutarPasos(page, tarea, datos, false);
+      resumen = `tarea ${tarea.tipo} ejecutada: ${Object.keys(datos).length} campos extraídos`;
+    }
 
-      if (tarea.sitio) {
-        try {
-          const cookies = await context.cookies();
-          await guardarSesion(tarea.sitio, { cookies });
-        } catch {}
-      }
-      await context.close();
-    } catch (e) {
-      const msg = String(e?.message ?? e);
-      if (msg.includes('CAPTCHA_DETECTADO')) {
-        estadoFinal = 'necesita_humano';
-        error = 'CAPTCHA detectado; requiere intervención humana (no se resuelve por servicio externo)';
-        resumen = 'necesita_humano: CAPTCHA en la página';
-      } else {
-        estadoFinal = 'fallo';
-        error = msg.slice(0, 500);
-        resumen = `fallo: ${msg.slice(0, 120)}`;
-      }
-    } finally {
-      if (browser) {
-        try {
-          await browser.close();
-        } catch {}
-      }
+    if (tarea.sitio) {
+      try {
+        const cookies = await context.cookies();
+        await guardarSesion(tarea.sitio, { cookies });
+      } catch {}
+    }
+    await context.close();
+  } catch (e) {
+    const msg = String(e?.message ?? e);
+    if (msg.includes('CAPTCHA_DETECTADO')) {
+      estadoFinal = 'necesita_humano';
+      error = 'CAPTCHA detectado; requiere intervención humana (no se resuelve por servicio externo)';
+      resumen = 'necesita_humano: CAPTCHA en la página';
+    } else {
+      estadoFinal = 'fallo';
+      error = msg.slice(0, 500);
+      resumen = `fallo: ${msg.slice(0, 120)}`;
+    }
+  } finally {
+    if (browser) {
+      try {
+        await browser.close();
+      } catch {}
     }
   }
 

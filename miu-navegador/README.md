@@ -5,6 +5,7 @@ cola de tareas en Supabase, las ejecuta en un navegador real (Chromium) y
 devuelve los resultados a la misma base. Puente público y reutilizable.
 
 Fecha: 2026-11-30. Estado: construido (Fases 0–1); Worker en despliegue (Fase 2).
+Versión 2.0-multimotor (2026-12-01): reintento por motores ante desafíos.
 
 ## El problema que resuelve
 
@@ -33,6 +34,39 @@ Capa 0 — Navegador real
 
 Solo un motor activo a la vez por tarea: el que la toma primero la marca
 `en_curso`; el otro la ve en curso y la salta.
+
+## Versión 2.0 — navegador multi-motor (2026-12-01)
+
+Una tarea con origen `multimotor*` (por ahora solo pruebas de desafío) no se
+resuelve con un solo motor: se reintenta por los motores en orden y cada
+intento registra en `datos.desafio` si el desafío se superó solo (managed,
+sin puzzle) o pidió humano. Un motor que ya probó una tarea no la repite
+(se consulta `resultados_navegador` antes de tomarla). Si ningún motor la
+supera, la tarea pasa a `necesita_humano` con el veredicto de cada motor.
+
+Motores (gratuitos, del propio ecosistema):
+- **A — Cloudflare Worker + Browser Rendering**: Chromium gestionado por
+  Cloudflare, red de Cloudflare, sin sigilo (navegador tal cual).
+- **B1 — GitHub Actions + Playwright Chromium con sigilo**: runner
+  ubuntu-latest, `playwright-extra` + plugin stealth, agente de usuario
+  real, ventana 1366x768, zona America/Lima.
+- **B2 — GitHub Actions + Playwright Firefox con sigilo**: mismo runner,
+  otro motor de navegador, otra huella. Si Firefox no está instalado, el
+  runner intenta instalarlo una vez; si no arranca, registra
+  `no_disponible` y sigue.
+
+Banco de pruebas propio: `demo-turnstile/` (Worker
+https://miu-turnstile-demo.jaimepvicente.workers.dev) sirve una página con
+dos widgets Turnstile reales (sitekeys propias, managed y non-interactive).
+La demo oficial de Cloudflare usa la sitekey de pruebas y no desafía a
+nadie: no mide nada. La nuestra sí.
+
+Reglas que NO cambian en v2: groq.com NO está en la allowlist (no se
+agrega); CAPTCHA → `necesita_humano` en tareas normales; en tareas
+multi-motor solo se OBSERVA el desafío (nunca clic en el widget, nunca
+resolución). El cambio de allowlist/regla para sitios reales se propone
+en `~/workspace/reconstruccion/navegador_multimotor_20261201.md`, con sus
+riesgos, para decidirlo después.
 
 ## Esquema de tarea
 
@@ -84,11 +118,17 @@ y un fragmento del texto de la página.
 - `sql/tareas_navegador.sql` — esquema de las 3 tablas.
 - `worker/` — Worker Cloudflare (TypeScript, @cloudflare/puppeteer).
   - `src/index.ts` — Cron Trigger + endpoint POST /tarea + GET /salud.
+    v2.0-multimotor: detección de desafíos y reintento por motores.
   - `wrangler.toml` — nombre, cron cada 10 min, binding BROWSER, var SUPABASE_URL.
   - `package.json` — dependencias.
 - `runner/` — runner de GitHub Actions (Node + Playwright).
-  - `run.mjs` — mismo esquema de tarea que el Worker.
-  - `package.json` — dependencia playwright.
+  - `run.mjs` — mismo esquema de tarea que el Worker. v2.0-multimotor:
+    sigilo (playwright-extra + stealth), sub-motores chromium y firefox.
+  - `package.json` — dependencias (playwright, playwright-extra,
+    puppeteer-extra-plugin-stealth).
+- `demo-turnstile/` — banco de pruebas Turnstile propio (Worker aparte).
+  - `src/index.ts` — sirve la página demo con dos widgets reales.
+  - `wrangler.toml`, `package.json`, `README.md`.
 - `.github/workflows/navegador.yml` — workflow (cron 15 min + workflow_dispatch).
   En el repo miu-ecosistema va en `.github/workflows/navegador.yml` (raíz).
 
