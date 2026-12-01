@@ -212,3 +212,23 @@ defecto de v2.0, encontrado por mí en el código y en los resultados:
 
 La segunda prueba (tarea nueva, con v2.1) está en el informe
 `navegador_multimotor_20261201.md`.
+
+## ACTUALIZACIÓN 2026-12-01 ~11:3x -05 — VERSIÓN 2.2 (sub-motores headed con xvfb, B3)
+
+Experimento siguiente del multi-motor (§9 del informe): navegador headed
+bajo xvfb en GitHub Actions. Cambios:
+
+- **Runner v2.2** (`runner/run.mjs`): SUBMOTORES = chromium, firefox,
+  chromium-headed, firefox-headed (en ese orden). Los headed lanzan con
+  `headless: false` y `asegurarDisplay()` levanta Xvfb en :99 si no hay
+  DISPLAY (espera el socket /tmp/.X11-unix/X99); sin Xvfb el sub-motor
+  registra `no_disponible` (`sin_display_xvfb`). El lanzamiento fallido
+  ya no tumba la corrida: se registra como veredicto `error` del sub-motor
+  y sigue el siguiente. El workflow NO cambia (el conector no puede
+  escribir `.github/workflows/*` por permiso de la App).
+- **Worker v2.2** (`worker/src/index.ts`): `GH_SUBMOTORES` con los 4;
+  `ghCompleto` y `quedaGithub` los exigen/contabilizan a los 4, para no
+  cerrar la tarea antes de que los headed prueben. `/salud` responde
+  `version: 2.2-multimotor-xvfb`.
+- **Prueba**: solo contra la demo Turnstile propia (nunca groq.com ni
+  sitios reales). Informe: `~/workspace/reconstruccion/navegador_xvfb_20261201.md`.
