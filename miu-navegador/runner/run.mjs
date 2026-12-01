@@ -241,7 +241,7 @@ async function detectarDesafio(page, esperaMs = 25000) {
   const evidencia = {};
   let ultimo = { managed: 'pendiente', noninteractive: 'pendiente' };
   let iframes = 0;
-  const terminal = (s) => s === 'exito' || s === 'error' || s === 'expirado' || s === 'timeout';
+  const terminal = (s) => s === 'exito' || (typeof s === 'string' && (s.startsWith('error') || s.startsWith('expirado') || s.startsWith('timeout')));
   while (Date.now() - inicio < esperaMs) {
     try {
       const estado = await page.evaluate(() => {
@@ -458,7 +458,10 @@ async function main() {
     }
     if (!estadoFinal) {
       const probadosAhora = await motoresProbados(tarea.id);
-      if (!probadosAhora.has('cloudflare')) {
+      // OJO: las claves son `motor/submotor` (p. ej. `cloudflare/chromium`);
+      // comprobar con prefijo (v2.0 usaba 'cloudflare' pelado y nunca cerraba).
+      const cfProbado = [...probadosAhora].some((k) => k === 'cloudflare' || k.startsWith('cloudflare/'));
+      if (!cfProbado) {
         estadoFinal = 'pendiente';
         ultimoResumen += '; pasa a cloudflare';
       } else {

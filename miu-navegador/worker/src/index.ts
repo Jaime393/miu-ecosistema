@@ -1,6 +1,9 @@
 /**
  * miu-navegador — Worker en Cloudflare Browser Run (vía A, principal)
- * Versión 2.0-multimotor (2026-12-01)
+ * Versión 2.1-multimotor (2026-12-01): corrige la comprobación de motores
+ * ya probados (las claves son `motor/submotor`; v2.0 comprobaba el nombre
+ * pelado y repetía cloudflare sin cerrar la tarea) y clasifica los estados
+ * de error con prefijo (`error:CODIGO` de Turnstile).
  *
  * Lee tareas pendientes de `tareas_navegador` (Supabase Canada), las ejecuta
  * en Chromium gestionado por Cloudflare Browser Run (@cloudflare/puppeteer),
@@ -160,8 +163,17 @@ async function tomarTareaPendiente(env: Env): Promise<Tarea | null> {
     if (esMultimotor(cand)) {
       // No repetir un motor que ya probó esta tarea; si ya no quedan
       // motores, la tarea se cierra como necesita_humano (con veredictos).
+      // OJO: motoresProbados guarda las claves como `motor/submotor`
+      // (p. ej. `cloudflare/chromium`); comprobar con prefijo, no con el
+      // nombre pelado (v2.0 lo comprobaba mal y repetía cloudflare).
       const probados = await motoresProbados(env, cand.id);
-      if (probados.has('cloudflare')) continue;
+      const cfProbado = [...probados].some((k) => k === 'cloudflare' || k.startsWith('cloudflare/'));
+      const ghCompleto = probados.has('github-actions/chromium') && probados.has('github-actions/firefox');
+      if (cfProbado && ghCompleto) {
+        await actualizarTarea(env, cand, 'necesita_humano');
+        continue;
+      }
+      if (cfProbado) continue;
       if (cand.intentos >= MAX_INTENTOS_MULTIMOTOR) {
         await actualizarTarea(env, cand, 'necesita_humano');
         continue;
@@ -298,7 +310,9 @@ async function detectarDesafio(page: any, esperaMs = 25000): Promise<Desafio> {
       evidencia.estados = { ...ultimo };
       evidencia.iframes_turnstile = iframes;
       evidencia.token_len_managed = estado.tokenLen;
-      const terminal = (s: string | null) => s === 'exito' || s === 'error' || s === 'expirado' || s === 'timeout';
+      const terminal = (s: string | null) =>
+        s === 'exito' ||
+        (typeof s === 'string' && (s.startsWith('error') || s.startsWith('expirado') || s.startsWith('timeout')));
       if (terminal(ultimo.managed)) {
         const ok = ultimo.managed === 'exito';
         return {
@@ -526,7 +540,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/salud') {
       return new Response(
-        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.0-multimotor', motores: MOTORES_MULTIMOTOR }),
+        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.1-multimotor', motores: MOTORES_MULTIMOTOR }),
         { headers: { 'Content-Type': 'application/json' } },
       );
     }

@@ -189,3 +189,26 @@ reales, con riesgos, está en
 
 **Pruebas contra la demo** (ver el informe): Motor A, Motor B/chromium y
 Motor B/firefox, cada uno con su veredicto (superado/humano) y evidencia.
+
+## ACTUALIZACIÓN 2026-12-01 ~11:15 -05 — VERSIÓN 2.1 (corrección tras la primera prueba)
+
+La primera prueba multi-motor (tarea 546ba00a, demo Turnstile) reveló un
+defecto de v2.0, encontrado por mí en el código y en los resultados:
+
+- **Defecto**: `motoresProbados` guarda las claves como `motor/submotor`
+  (`cloudflare/chromium`, `github-actions/firefox`), pero las comprobaciones
+  de "¿ya probó cloudflare?" usaban el nombre pelado `cloudflare` — siempre
+  falso. Consecuencias observadas: cloudflare repitió la tarea (dos filas
+  15:59:58 y 16:01:07) y el runner la dejó `pendiente` tras Firefox en vez
+  de cerrarla como `necesita_humano`.
+- **Corrección v2.1**: comprobación por prefijo (`cloudflare` o
+  `cloudflare/...`) en Worker (`tomarTareaPendiente` y cierre) y runner
+  (cierre tras el último sub-motor); además `tomarTareaPendiente` cierra
+  la tarea si ya no queda ningún motor por probar. Los estados de error de
+  Turnstile se clasifican por prefijo (`error:CODIGO`).
+- **Demo**: los callbacks de error ahora registran el código de Turnstile
+  en el estado (`error:110200`, etc.), para que el informe diga el POR QUÉ
+  y no solo el veredicto.
+
+La segunda prueba (tarea nueva, con v2.1) está en el informe
+`navegador_multimotor_20261201.md`.

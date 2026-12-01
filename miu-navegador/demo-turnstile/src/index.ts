@@ -36,8 +36,8 @@ function setEstado(id, texto){ var el=document.getElementById(id); if(el) el.tex
 function setTokenLen(id, t){ var s=document.getElementById(id); if(s) s.textContent='token_len='+(t?t.length:0); }
 function cbM(t){ setEstado('estado-managed','exito'); setTokenLen('token-managed', t); }
 function cbN(t){ setEstado('estado-noninteractive','exito'); setTokenLen('token-noninteractive', t); }
-function errM(){ setEstado('estado-managed','error'); }
-function errN(){ setEstado('estado-noninteractive','error'); }
+function errM(code){ setEstado('estado-managed','error:'+(code||'?')); }
+function errN(code){ setEstado('estado-noninteractive','error:'+(code||'?')); }
 function expM(){ setEstado('estado-managed','expirado'); }
 function expN(){ setEstado('estado-noninteractive','expirado'); }
 function toM(){ setEstado('estado-managed','timeout'); }
