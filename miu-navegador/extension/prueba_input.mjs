@@ -15,7 +15,7 @@ import {
   PERFILES, VERSION_PERFILES, crearRng, nuevaSemilla, curvaBezier,
   pasosFitts, crearCursor, moverRaton, clicHumano, teclearHumano,
   scrollInercial, muestrearPerfil, comportarse, ejecutarLote,
-  ejecutarAccion, anexar, desanexar, describirTecla,
+  ejecutarAccion, anexar, desanexar, describirTecla, paginaSintetica,
 } from './input.js';
 
 function stubCanal() {
@@ -30,6 +30,7 @@ function stubCanal() {
     caja: async () => ({ x: 100, y: 100, width: 200, height: 40 }),
     viewport: async () => ({ width: 1366, height: 768 }),
     evaluar: async () => null,
+    leer: async () => 'texto de prueba',
   };
 }
 
@@ -69,7 +70,12 @@ function stubChrome({ fallaAttach = false } = {}) {
       },
     },
     scripting: {
-      executeScript: async () => { scriptingLlamadas += 1; return [{ result: true }]; },
+      executeScript: async ({ args }) => {
+        scriptingLlamadas += 1;
+        // La acción tipada 'leer' devuelve texto; el resto, true.
+        if (args?.[0]?.tipo === 'leer') return [{ result: 'texto sintetico' }];
+        return [{ result: true }];
+      },
     },
   };
 }
@@ -305,4 +311,59 @@ test('ejecutarAccion: perfil y semilla llegan al lote (dwell determinista)', asy
   assert.equal(r.dwell_ms, muestrearPerfil('tortuga', 12345).dwell_ms);
   const r2 = await ejecutarAccion(46, { accion: 'esperar', ms: 10 }, 'tortuga', 54321);
   assert.notEqual(r2.dwell_ms, r.dwell_ms, 'otra semilla → otro dwell sorteado');
+});
+
+test('paginaSintetica (paso 6): sin estado en window, leer tipado, sin evaluar', () => {
+  const eventos = [];
+  const el = {
+    dispatchEvent: (ev) => { eventos.push(ev.type); return true; },
+    getBoundingClientRect: () => ({ x: 10, y: 20, width: 100, height: 30 }),
+    scrollIntoView: () => {},
+    innerText: 'texto visible',
+    textContent: 'texto visible',
+    tagName: 'DIV',
+  };
+  globalThis.window = { innerWidth: 1366, innerHeight: 768 };
+  globalThis.document = {
+    elementFromPoint: () => el,
+    querySelector: (sel) => (sel === '#nada' ? null : el),
+    activeElement: null,
+    body: el,
+  };
+  // Node no tiene las clases de eventos del navegador.
+  class EventoFalso { constructor(type, init = {}) { this.type = type; Object.assign(this, init); } }
+  globalThis.MouseEvent = EventoFalso;
+  globalThis.WheelEvent = EventoFalso;
+  globalThis.KeyboardEvent = EventoFalso;
+  try {
+    assert.equal(paginaSintetica({ tipo: 'mover', x: 100, y: 50 }), true);
+    assert.ok(eventos.includes('mousemove'));
+    assert.equal(paginaSintetica({ tipo: 'pulsar', x: 100, y: 50 }), true);
+    assert.ok(eventos.includes('mousedown'));
+    assert.equal(paginaSintetica({ tipo: 'soltar', x: 100, y: 50 }), true);
+    assert.ok(eventos.includes('mouseup') && eventos.includes('click'));
+    assert.equal(paginaSintetica({ tipo: 'rueda', dx: 0, dy: 120, x: 100, y: 50 }), true);
+    assert.ok(eventos.includes('wheel'));
+    assert.equal(paginaSintetica({ tipo: 'leer', selector: '#titulo' }), 'texto visible');
+    assert.equal(paginaSintetica({ tipo: 'leer', selector: null }), 'texto visible');
+    assert.equal(paginaSintetica({ tipo: 'leer', selector: '#nada' }), null);
+    assert.equal(paginaSintetica({ tipo: 'evaluar', expression: '1+1' }), null, 'el evaluar generico ya no existe');
+    assert.equal(globalThis.window.__miuSintetico, undefined, 'sin global en window');
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.MouseEvent;
+    delete globalThis.WheelEvent;
+    delete globalThis.KeyboardEvent;
+  }
+});
+
+test('ejecutarLote sintetico con leer: usa la accion tipada, sin evaluar', async () => {
+  const chromeStub = stubChrome({ fallaAttach: true });
+  globalThis.chrome = chromeStub;
+  const r = await ejecutarLote(98, [{ accion: 'leer', selector: '#titulo' }], 'rapido', 55);
+  assert.equal(r.modo, 'sintetico');
+  assert.equal(r.lecturas.length, 1);
+  assert.equal(r.lecturas[0].texto, 'texto sintetico');
+  assert.deepEqual(r.eventos, { mousemove: 0, keydown: 0, wheel: 0, click: 0 });
 });
