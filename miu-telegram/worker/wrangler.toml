@@ -13,5 +13,9 @@ main = "src/index.ts"
 compatibility_date = "2026-11-30"
 compatibility_flags = ["nodejs_compat"]
 
+# Cron Trigger: retroalimentación autónoma bot-a-bot cada 30 min.
+[triggers]
+crons = ["*/30 * * * *"]
+
 [vars]
 SUPABASE_URL = "https://fxmupxpwzzxnjcscpyuw.supabase.co"
