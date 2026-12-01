@@ -15,7 +15,7 @@
  * clicHumano, teclearHumano, scrollInercial, comportarse.
  * Cambios frente a la referencia (solo de transporte, no de matemática):
  *  - `page` (Playwright) -> `canal`: { mover, pulsar, soltar, tecla,
- *    rueda, caja, viewport, evaluar }. El canal CDP despacha
+ *    rueda, caja, viewport, evaluar, leer }. El canal CDP despacha
  *    Input.dispatchMouseEvent / Input.dispatchKeyEvent /
  *    Input.dispatchMouseEvent mouseWheel; cada evento es isTrusted:true
  *    porque lo emite CDP, no el código.
@@ -401,35 +401,41 @@ function canalCDP(tabId) {
     ),
     viewport: async () => evaluar('({width: window.innerWidth, height: window.innerHeight})'),
     evaluar,
+    // Lectura tipada de texto visible (sin actuar). El canal sintético
+    // la implementa sin evaluar nada (paso 6).
+    leer: async (selector) => (selector
+      ? evaluar(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});return el ? (el.innerText ?? el.textContent ?? '') : null;})()`)
+      : evaluar(`(()=>document.body ? (document.body.innerText ?? document.body.textContent ?? '').slice(0,500) : null)()`)),
   };
 }
 
 // ---- Transporte sintético (fallback si DevTools está abierto) ----
 //
-// Función autocontenida: corre en la página vía chrome.scripting
-// (sin depurador). Sus eventos son isTrusted:false — por eso el lote
+// Función autocontenida y SIN ESTADO: corre en la página vía
+// chrome.scripting (sin depurador). Cada llamada lleva sus coordenadas
+// en los argumentos; el estado del cursor (x, y) lo guarda el canal en
+// el service worker, NO en la página — antes vivía en
+// window.__miuSintetico, un global visible desde la página que delataba
+// la extensión (paso 6: eliminado). Sin `new Function` ni `eval`: el
+// caso 'evaluar' genérico se eliminó; la lectura de texto es la acción
+// tipada 'leer'. Sus eventos son isTrusted:false — por eso el lote
 // que la usa reporta modo:'sintetico' y nunca se presenta como de
 // confianza. Solo se usa cuando chrome.debugger.attach falla porque
 // otro depurador ya está anexado a la pestaña.
-function paginaSintetica(a) {
-  window.__miuSintetico = window.__miuSintetico || { x: 0, y: 0, abajo: false };
-  const s = window.__miuSintetico;
+export function paginaSintetica(a) {
   const elEn = (x, y) => document.elementFromPoint(x, y) || document.body;
   if (a.tipo === 'mover') {
-    s.x = a.x; s.y = a.y;
     elEn(a.x, a.y).dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: a.x, clientY: a.y }));
     return true;
   }
   if (a.tipo === 'pulsar') {
-    s.abajo = true;
-    elEn(s.x, s.y).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: s.x, clientY: s.y, button: 0 }));
+    elEn(a.x, a.y).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: a.x, clientY: a.y, button: 0 }));
     return true;
   }
   if (a.tipo === 'soltar') {
-    s.abajo = false;
-    const el = elEn(s.x, s.y);
-    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: s.x, clientY: s.y, button: 0 }));
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: s.x, clientY: s.y, button: 0 }));
+    const el = elEn(a.x, a.y);
+    el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, clientX: a.x, clientY: a.y, button: 0 }));
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: a.x, clientY: a.y, button: 0 }));
     return true;
   }
   if (a.tipo === 'tecla') {
@@ -457,7 +463,7 @@ function paginaSintetica(a) {
     return true;
   }
   if (a.tipo === 'rueda') {
-    elEn(s.x, s.y).dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: a.dx, deltaY: a.dy, clientX: s.x, clientY: s.y }));
+    elEn(a.x, a.y).dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaX: a.dx, deltaY: a.dy, clientX: a.x, clientY: a.y }));
     return true;
   }
   if (a.tipo === 'caja') {
@@ -473,29 +479,40 @@ function paginaSintetica(a) {
     return true;
   }
   if (a.tipo === 'viewport') return { width: window.innerWidth, height: window.innerHeight };
-  if (a.tipo === 'evaluar') return (new Function('return ' + a.expression))();
+  if (a.tipo === 'leer') {
+    // Lectura tipada de texto visible (sin actuar): el selector, o el
+    // body si no hay selector. Sustituye al 'evaluar' genérico.
+    const el = a.selector ? document.querySelector(a.selector) : document.body;
+    if (!el) return null;
+    return (el.innerText ?? el.textContent ?? '').slice(0, 500);
+  }
   return null;
 }
 
 function canalSintetico(tabId) {
+  // El estado del cursor vive aquí (service worker), no en la página:
+  // cada acción sintética lleva sus coordenadas en los argumentos y
+  // paginaSintetica es sin estado (paso 6: sin window.__miuSintetico).
+  let sx = 0;
+  let sy = 0;
   const enPagina = async (accion) => {
     const res = await globalThis.chrome.scripting.executeScript({ target: { tabId }, func: paginaSintetica, args: [accion] });
     return res?.[0]?.result ?? null;
   };
   return {
     modo: 'sintetico',
-    mover: async (x, y) => { await enPagina({ tipo: 'mover', x, y }); },
-    pulsar: async () => { await enPagina({ tipo: 'pulsar' }); },
-    soltar: async () => { await enPagina({ tipo: 'soltar' }); },
+    mover: async (x, y) => { sx = x; sy = y; await enPagina({ tipo: 'mover', x, y }); },
+    pulsar: async (x, y) => { await enPagina({ tipo: 'pulsar', x: x ?? sx, y: y ?? sy }); },
+    soltar: async (x, y) => { await enPagina({ tipo: 'soltar', x: x ?? sx, y: y ?? sy }); },
     tecla: async (ch) => {
       const d = describirTecla(ch);
       await enPagina({ tipo: 'tecla', key: d.key, code: d.code, text: d.text });
     },
-    rueda: async (dx, dy) => { await enPagina({ tipo: 'rueda', dx, dy }); },
+    rueda: async (dx, dy, x, y) => { await enPagina({ tipo: 'rueda', dx, dy, x: x ?? sx, y: y ?? sy }); },
     caja: async (selector) => enPagina({ tipo: 'caja', selector }),
     asegurarVisible: async (selector) => enPagina({ tipo: 'asegurarVisible', selector }),
     viewport: async () => enPagina({ tipo: 'viewport' }),
-    evaluar: async (expression) => enPagina({ tipo: 'evaluar', expression }),
+    leer: async (selector) => enPagina({ tipo: 'leer', selector: selector ?? null }),
   };
 }
 
@@ -646,10 +663,14 @@ export async function ejecutarLote(tabId, acciones, perfilId, semilla = nuevaSem
         await moverRaton(canal, cursor, a.x, a.y, perfil.raton, rng);
       } else if (a.accion === 'leer') {
         // Lectura sin actuar: texto visible del selector, o del body si
-        // no hay selector. No mueve el ratón ni teclea.
-        const texto = a.selector
-          ? await canal.evaluar(`(()=>{const el=document.querySelector(${JSON.stringify(a.selector)});return el ? (el.innerText ?? el.textContent ?? '') : null;})()`)
-          : await canal.evaluar(`(()=>document.body ? (document.body.innerText ?? document.body.textContent ?? '').slice(0,500) : null)()`);
+        // no hay selector. No mueve el ratón ni teclea. Usa el método
+        // tipado del canal; el fallback a evaluar solo existe para
+        // canales viejos sin `leer` (el sintético ya no evalúa nada).
+        const texto = typeof canal.leer === 'function'
+          ? await canal.leer(a.selector ?? null)
+          : (a.selector
+            ? await canal.evaluar(`(()=>{const el=document.querySelector(${JSON.stringify(a.selector)});return el ? (el.innerText ?? el.textContent ?? '') : null;})()`)
+            : await canal.evaluar(`(()=>document.body ? (document.body.innerText ?? document.body.textContent ?? '').slice(0,500) : null)()`));
         lecturas.push({ selector: a.selector ?? null, texto: typeof texto === 'string' ? texto.slice(0, 500) : texto });
       }
     }
