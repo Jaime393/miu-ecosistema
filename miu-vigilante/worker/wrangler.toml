@@ -1,0 +1,28 @@
+# miu-vigilante — Vigilante autónomo de salud de claves LLM
+# Worker Cloudflare que lee los pools de Coord y Canada (relay_config),
+# prueba cada clave distinta con su endpoint de solo lectura (models/ o
+# equivalente, nunca chat/completions) y escribe SOLO veredictos en
+# Canada: tokens_estado + gossip (tipo tokens_veredicto, origen vigilante@auto).
+# Despliegue: `npm install && npm run deploy` (necesita token CF con permiso
+# de escritura; ver deploy script en ~/workspace/reconstruccion/desplegar_vigilante_20261201.py)
+# Secretos (NUNCA aquí, solo con `wrangler secret put` o la API de Cloudflare):
+#   CANADA_ANON     — anon JWT de Canada (lectura relay_config)
+#   COORD_ANON      — anon JWT de Coord / self_anon (lectura relay_config)
+#   CANADA_SECRET   — clave secreta de Canada (escritura tokens_estado, gossip, cursor)
+#   VIGILANTE_SECRET — secreto compartido; autentica GET|POST /correr
+#                      (se reusa navegador_secret, el mismo de miu-navegador)
+# Vars (no son secretos):
+#   CANADA_URL — https://fxmupxpwzzxnjcscpyuw.supabase.co
+#   COORD_URL  — https://fepyzxwyneervidlybvi.supabase.co
+
+name = "miu-vigilante"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[triggers]
+crons = ["*/30 * * * *"]
+
+[vars]
+CANADA_URL = "https://fxmupxpwzzxnjcscpyuw.supabase.co"
+COORD_URL = "https://fepyzxwyneervidlybvi.supabase.co"
