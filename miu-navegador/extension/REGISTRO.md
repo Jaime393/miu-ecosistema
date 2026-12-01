@@ -16,8 +16,7 @@ caben en el esquema vigente; las filas aparecen solas en la vista.
 | Escritura | `motor` | `submotor` | `sustrato` | Dónde va |
 |---|---|---|---|---|
 | `resultados_navegador` (vía A y vía B) | `github-actions` | `extension` | — (la tabla no tiene sustrato) | `datos.desafio = { motor: 'github-actions', submotor: 'extension', … }` |
-| `intentos_desafio` (vía A y vía B) | `extension` | `chrome-extension` | vía A: `github-actions` | Fila por intento, con `perfil_id` + `semilla` + `senales` |
-| `intentos_desafio` (vía B) | `extension` | `chrome-extension` | pendiente de definir (ver nota) | Idem |
+| `intentos_desafio` (vía A y vía B) | `extension` | `chrome-extension` | vía A y vía B: `github-actions` | Fila por intento, con `perfil_id` + `semilla` + `senales` |
 
 Notas:
 
@@ -41,13 +40,13 @@ Notas:
   `on_conflict=sitio,sustrato`, como ya hacen el Worker y el runner.
   En vía A el sustrato es `github-actions` (el runner hace el upsert);
   en vía B lo hace el service worker.
-- **Sustrato en vía B — pendiente de definir:** el diseño decía "el
-  sustrato del dispositivo, más adelante". Aclaración del Jardinero
-  2026-12-01 ~14:38 -05: el local está prácticamente desconectado y es
-  una dependencia que se debe ELIMINAR, no integrar; el motor en
+- **Sustrato en vía B — definido en el paso 7 (2026-12-01):**
+  `github-actions` (la nube). El diseño decía "el sustrato del
+  dispositivo, más adelante". Aclaración del Jardinero 2026-12-01
+  ~14:38 -05: el local está prácticamente desconectado y es una
+  dependencia que se debe ELIMINAR, no integrar; el motor en
   dispositivo y el paso 8 quedan fuera por principio. No se asume,
-  pues, ningún sustrato de dispositivo: el valor para vía B se fija
-  cuando se ordene construir la vía B, no aquí.
+  pues, ningún sustrato de dispositivo.
 
 ## Lecturas que lo prueban (Canada, 2026-12-01 ~14:40 -05)
 
