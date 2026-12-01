@@ -12,6 +12,15 @@
  * La autoridad del veredicto sigue siendo detectarDesafio del runner.
  * El SW se busca por el ID de la extensión (derivado de la ruta o
  * fijado por `key` en el manifiesto), nunca serviceWorkers()[0].
+ * Versión 2.5-paso67 (2026-12-01): paso 6 (endurecer) + paso 7 (mando
+ * vía B). La extensión devuelve dwell_ms y eventos del lote en el
+ * resultado de ejecutarTarea y el runner los registra en el intento
+ * (antes dwell_ms:null); cada intento de extensión corre la sonda de
+ * detección propia (evidencia.deteccion). Modo mando B: si TAREA_ID
+ * apunta a una tarea `extension-via-b*`, el runner SOLO lanza el
+ * navegador con la extensión preconfigurada mandoB:true (claves anon +
+ * navegadorSecret leídas de relay_config en vivo) y observa hasta que
+ * la tarea se cierre, sin conducirla (modoMandoB).
  *
  * Mismo esquema de tarea que el Worker de Cloudflare: lee la tarea pendiente
  * más antigua de `tareas_navegador` (Supabase Canada), la ejecuta en Chromium
@@ -66,6 +75,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { comportarse, leerTelemetriaDemo, muestrearPerfil, teclearHumano, crearRng } from './comportamiento.mjs';
 import { elegirPerfil, limitesPermitido } from './selector.mjs';
+import { sondearDeteccion } from './sonda_deteccion.mjs';
 
 chromium.use(stealth());
 firefox.use(stealth());
@@ -371,6 +381,10 @@ async function tomarTarea() {
   if (!r.ok) throw new Error(`leer tareas: HTTP ${r.status}`);
   const rows = await r.json();
   for (const cand of rows) {
+    // Paso 7: las tareas `extension-via-b*` son la cola propia del
+    // sondeo B de la extensión; el runner (ni por cron ni por TAREA_ID
+    // normal) nunca las toma ni las conduce. Solo modoMandoB las atiende.
+    if ((cand.origen ?? '').startsWith('extension-via-b')) continue;
     if (esMultimotor(cand)) {
       const probados = await motoresProbados(cand.id);
       const quedan = SUBMOTORES.some((s) => !probados.has(`github-actions/${s}`));
@@ -749,14 +763,10 @@ async function intentarSubmotor(sub, tarea) {
 // context.pages() y observa EL DESAFÍO EN ESA PESTAÑA con detectarDesafio.
 // Si el lanzamiento falla o no aparece el service worker, el sub-motor
 // registra `error` sin tumbar la corrida, igual que los demás.
-// DESAJUSTES DE CONTRATO CONOCIDOS (ver informe paso 4, para el
-// coordinador): (1) validarConfig de la extensión exige supabaseAnonKey
-// y navegadorSecret no vacíos, así que configurar() con los null de vía A
-// hoy lanza; la vía A no tiene esas claves y no debe inventarlas — la
-// extensión debe aceptar nulls con mandoB false. (2) validarTarea
-// descarta perfil/semilla y ejecutarTrabajo llama a ejecutarAccion sin
-// ellos: la acción corre con perfil 'normal' y semilla aleatoria aunque
-// el selector eligiera otro; hay que enhebrarlos.
+// Contrato ya verificado (integración 2026-12-01): configurar acepta
+// los nulls de vía A con mandoB:false y perfil/semilla llegan a la
+// acción; el resultado de ejecutarTarea trae dwell_ms y eventos del
+// lote (paso 6) y se registran en el intento.
 async function intentarExtension(tarea) {
   const datos = {};
   const sub = 'extension';
@@ -827,7 +837,9 @@ async function intentarExtension(tarea) {
     inicioIntento = Date.now();
     // Ejecutar la tarea por la extensión (crea su pestaña y actúa en
     // ella, con el perfil sorteado; el comportamiento vive en la extensión).
-    await sw.evaluate((args) => {
+    // El resultado trae dwell_ms y eventos del lote (paso 6): se
+    // registran en el intento, no se descartan.
+    const resExt = await sw.evaluate((args) => {
       const api = globalThis.__miuExtension;
       if (!api || typeof api.ejecutarTarea !== 'function') throw new Error('__miuExtension.ejecutarTarea no disponible en el service worker');
       return api.ejecutarTarea(args.tarea, args.opts);
@@ -846,6 +858,11 @@ async function intentarExtension(tarea) {
     const desafio = await detectarDesafio(page);
     const telemetria = await leerTelemetriaDemo(page);
     if (telemetria) desafio.evidencia.telemetria = telemetria;
+    // Paso 6: sonda de detección propia contra la página (qué ve el
+    // sitio de la extensión). No tumba el intento si falla.
+    try {
+      desafio.evidencia.deteccion = await sondearDeteccion(page);
+    } catch {}
     datos.desafio = {
       motor: 'github-actions',
       submotor: sub,
@@ -855,6 +872,12 @@ async function intentarExtension(tarea) {
     };
     datos.desafio.perfil = perfilId;
     datos.desafio.semilla = semilla;
+    // Paso 6: dwell_ms y eventos del lote, desde el resultado de la
+    // extensión. Los eventos observados por la página (telemetría de la
+    // demo) mandan; si la demo no los expone, caen a los del lote.
+    const eventosLote = resExt?.eventos ?? null;
+    if (eventosLote) desafio.evidencia.eventos_lote = eventosLote;
+    if (typeof resExt?.dwell_ms === 'number') desafio.evidencia.dwell_ms_lote = resExt.dwell_ms;
     registroParcial = {
       perfil_id: perfilId,
       semilla,
@@ -862,17 +885,17 @@ async function intentarExtension(tarea) {
         bezier: perfilId !== 'silencioso',
         jitter: perfilId !== 'silencioso',
         overshoot: perfilId !== 'silencioso',
-        tecleo_lognormal: false,
+        tecleo_lognormal: (eventosLote?.keydown ?? 0) > 0,
         scroll_inercial: perfilId !== 'silencioso',
-        dwell_ms: null,
+        dwell_ms: typeof resExt?.dwell_ms === 'number' ? resExt.dwell_ms : null,
         headed: false,
         stealth: true,
         canal_chrome: true, // actúa por chrome.debugger desde dentro
         extension: true,
         cookies_presentes: !!sesion,
-        eventos_raton_observados: telemetria?.mousemove ?? 0,
-        eventos_teclado_observados: telemetria?.keydown ?? 0,
-        eventos_rueda_observados: telemetria?.wheel ?? 0,
+        eventos_raton_observados: telemetria?.mousemove ?? eventosLote?.mousemove ?? 0,
+        eventos_teclado_observados: telemetria?.keydown ?? eventosLote?.keydown ?? 0,
+        eventos_rueda_observados: telemetria?.wheel ?? eventosLote?.wheel ?? 0,
         ip_tipo: 'datacenter',
       },
       duracion_ms: Date.now() - inicioIntento,
@@ -904,7 +927,139 @@ async function intentarExtension(tarea) {
   }
 }
 
+// ---- Modo mando B (paso 7): el runner SOLO lanza el navegador ----
+//
+// Criterio de aceptación del paso 7: con el runner solo lanzando el
+// navegador (sin conducir), la extensión toma y cierra sola una tarea.
+// El modo se activa cuando TAREA_ID apunta a una tarea `extension-via-b*`
+// (ver main): el runner lanza el contexto persistente con la extensión
+// preconfigurada mandoB:true y observa hasta que la tarea se cierre.
+// No llama a tomarTarea (no marca la tarea) ni a ejecutarTarea (no la
+// conduce): la toma y el cierre los hace el sondeo propio del service
+// worker. Las claves de vía B se leen en vivo de relay_config con la
+// SECRET_KEY del runner (nunca se imprimen, nunca van a disco): la anon
+// para PostgREST y el secreto del navegador para X-MIU-Secret. La
+// SECRET_KEY del runner NUNCA va a la extensión.
+
+async function leerClaveRelay(clave) {
+  try {
+    const r = await sb(`relay_config?clave=eq.${encodeURIComponent(clave)}&select=valor`);
+    if (!r.ok) return null;
+    const rows = await r.json();
+    const valor = rows.length > 0 ? rows[0].valor : null;
+    return typeof valor === 'string' && valor.length > 0 ? valor : null;
+  } catch {
+    return null;
+  }
+}
+
+async function leerTareaPorId(id) {
+  try {
+    const r = await sb(`tareas_navegador?id=eq.${id}&select=*`);
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows.length > 0 ? rows[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+async function modoMandoB(tarea) {
+  console.log(`Modo mando B: tarea ${tarea.id} (${tarea.origen}); el runner solo lanza el navegador, la extension conduce.`);
+  const anonKey = await leerClaveRelay('canada_anon');
+  const navSecret = await leerClaveRelay('navegador_secret');
+  if (!anonKey || !navSecret) {
+    console.error('Modo mando B: sin claves de via B en relay_config (canada_anon / navegador_secret).');
+    process.exitCode = 1;
+    return;
+  }
+  if (!existsSync(EXT_PATH)) {
+    console.error(`Modo mando B: carpeta extension no encontrada: ${EXT_PATH}`);
+    process.exitCode = 1;
+    return;
+  }
+  let context;
+  try {
+    context = await chromium.launchPersistentContext('', {
+      channel: 'chromium',
+      headless: true,
+      args: ARGS_EXTENSION,
+      userAgent: UA_REAL,
+      viewport: { width: 1366, height: 768 },
+      locale: 'es-ES',
+      timezoneId: 'America/Lima',
+    });
+  } catch (e) {
+    console.error(`Modo mando B: fallo al lanzar: ${String(e?.message ?? e).slice(0, 200)}`);
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const sw = await buscarServiceWorkerExtension(context);
+    if (!sw) {
+      console.error('Modo mando B: sin service worker (la extension no arranco).');
+      process.exitCode = 1;
+      return;
+    }
+    const cfg = await sw.evaluate((c) => {
+      const api = globalThis.__miuExtension;
+      if (!api || typeof api.configurar !== 'function') throw new Error('__miuExtension.configurar no disponible en el service worker');
+      return api.configurar(c);
+    }, { supabaseUrl: SUPABASE_URL, supabaseAnonKey: anonKey, navegadorSecret: navSecret, sustrato: SUSTRATO_RUNNER, mandoB: true });
+    console.log(`Modo mando B: extension configurada: ${JSON.stringify(cfg)}`);
+    // Observar hasta que la tarea se cierre (25 min, dentro del timeout
+    // de 30 min del workflow). Sin conducir: ni tomarTarea ni
+    // ejecutarTarea pasan por aquí.
+    const LIMITE_MS = 25 * 60 * 1000;
+    const inicio = Date.now();
+    while (Date.now() - inicio < LIMITE_MS) {
+      await new Promise((r) => setTimeout(r, 20000));
+      const actual = await leerTareaPorId(tarea.id);
+      if (!actual) {
+        console.error('Modo mando B: la tarea desaparecio.');
+        process.exitCode = 1;
+        return;
+      }
+      let sondeo = null;
+      try { sondeo = await sw.evaluate(() => globalThis.__miuExtension.estado()); } catch {}
+      console.log(`Modo mando B: estado=${actual.estado} intentos=${actual.intentos} sondeo=${JSON.stringify(sondeo?.sondeoB ?? null)}`);
+      if (['hecho', 'necesita_humano', 'fallo'].includes(actual.estado)) {
+        try {
+          const rRes = await sb(`resultados_navegador?tarea_id=eq.${tarea.id}&order=ts.asc&select=id,motor,datos`);
+          if (rRes.ok) {
+            for (const row of await rRes.json()) {
+              console.log(`  resultado ${row.id} motor=${row.motor} submotor=${row.datos?.desafio?.submotor} resultado=${row.datos?.desafio?.resultado}`);
+            }
+          }
+          const rAtt = await sb(`intentos_desafio?tarea_id=eq.${tarea.id}&select=id,motor,submotor,sustrato,perfil_id,semilla,resultado,senales`);
+          if (rAtt.ok) {
+            for (const row of await rAtt.json()) {
+              console.log(`  intento ${row.id} ${row.motor}/${row.submotor} sustrato=${row.sustrato} perfil=${row.perfil_id} semilla=${row.semilla} resultado=${row.resultado} dwell_ms=${row.senales?.dwell_ms}`);
+            }
+          }
+        } catch {}
+        console.log(`Modo mando B: tarea cerrada como ${actual.estado}.`);
+        return;
+      }
+    }
+    console.error('Modo mando B: tiempo agotado (25 min) sin que la tarea se cerrara.');
+    process.exitCode = 1;
+  } finally {
+    try { await context.close(); } catch {}
+  }
+}
+
 async function main() {
+  // Paso 7: modo mando B. Si TAREA_ID apunta a una tarea
+  // `extension-via-b*`, el runner solo lanza el navegador con la
+  // extensión en mando B y observa; no toma ni conduce la tarea.
+  if (TAREA_ID) {
+    const tareaB = await leerTareaPorId(TAREA_ID);
+    if (tareaB && (tareaB.origen ?? '').startsWith('extension-via-b')) {
+      await modoMandoB(tareaB);
+      return;
+    }
+  }
   const tarea = await tomarTarea();
   if (!tarea) {
     console.log('Sin tareas pendientes. Nada que hacer.');
