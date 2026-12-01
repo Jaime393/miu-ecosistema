@@ -13,6 +13,12 @@
  * `intentos_desafio`, sesiones con clave (sitio, sustrato) y sustrato
  * por variable de entorno SUSTRATO (rotación §4). Cableado aplicado
  * por generar_worker_sustrato_20261201.py (modo main).
+ * Versión 2.4-extension (2026-12-01): sub-motor `extension` en
+ * GH_SUBMOTORES (vía A del motor-extensión, paso 4); /salud responde
+ * `2.4-extension`. La extensión NO corre en el Worker: vive en el
+ * runner (github-actions/extension, resultado `github-actions/
+ * extension`); aquí solo se evita cerrar la tarea antes de que la
+ * pruebe.
  *
  * Lee tareas pendientes de `tareas_navegador` (Supabase Canada), las ejecuta
  * en Chromium gestionado por Cloudflare Browser Run (@cloudflare/puppeteer),
@@ -99,9 +105,12 @@ const TEXTO_CAPTCHA = /captcha|verify you are human|i'm not a robot|comprueba qu
 // El sub-motor se registra en datos.desafio.submotor (el campo `motor` de
 // resultados_navegador solo admite cloudflare | github-actions | termux).
 const MOTORES_MULTIMOTOR = ['cloudflare', 'github-actions'];
-// Sub-motores de github-actions (v2.2: + headed con xvfb). La tarea solo se
-// considera probada por github-actions cuando los 4 dejaron veredicto.
-const GH_SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed'];
+// Sub-motores de github-actions (v2.2: + headed con xvfb; v2.4: + extension).
+// La tarea solo se considera probada por github-actions cuando los 5 dejaron
+// veredicto. La extensión deja su veredicto como `github-actions/extension`
+// (resultados_navegador.motor no admite 'extension': CHECK), así que la
+// clave aquí es `github-actions/extension`, NO `extension/...`.
+const GH_SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed', 'extension'];
 const MAX_INTENTOS_MULTIMOTOR = 6;
 
 function esMultimotor(tarea: Tarea): boolean {
@@ -746,7 +755,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/salud') {
       return new Response(
-        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.3-escalon-patrones', sustrato: sustratoDe(env), motores: MOTORES_MULTIMOTOR }),
+        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.4-extension', sustrato: sustratoDe(env), motores: MOTORES_MULTIMOTOR }),
         { headers: { 'Content-Type': 'application/json' } },
       );
     }
