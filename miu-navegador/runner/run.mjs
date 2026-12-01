@@ -1,6 +1,17 @@
 /**
  * miu-navegador — runner de GitHub Actions + Playwright (vía B, respaldo)
  * Versión 2.3-escalon-patrones (2026-12-01)
+ * Versión 2.4-extension (2026-12-01): sub-motor `extension` (vía A del
+ * motor-extensión, paso 4): el runner lanza un contexto persistente de
+ * Chromium con la extensión y habla con su service worker por CDP
+ * (sw.evaluate → globalThis.__miuExtension.configurar/ejecutarTarea;
+ * la pestaña la crea la extensión y el runner la observa después). Los
+ * resultados de la extensión van con motor='github-actions',
+ * datos.desafio.submotor='extension'; los intentos con
+ * motor='extension', submotor='chrome-extension' (mapa MOTORES_REGISTRO).
+ * La autoridad del veredicto sigue siendo detectarDesafio del runner.
+ * El SW se busca por el ID de la extensión (derivado de la ruta o
+ * fijado por `key` en el manifiesto), nunca serviceWorkers()[0].
  *
  * Mismo esquema de tarea que el Worker de Cloudflare: lee la tarea pendiente
  * más antigua de `tareas_navegador` (Supabase Canada), la ejecuta en Chromium
@@ -50,6 +61,9 @@ import { chromium, firefox } from 'playwright-extra';
 import stealth from 'puppeteer-extra-plugin-stealth';
 import { execSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { comportarse, leerTelemetriaDemo, muestrearPerfil, teclearHumano, crearRng } from './comportamiento.mjs';
 import { elegirPerfil, limitesPermitido } from './selector.mjs';
 
@@ -102,7 +116,70 @@ const TEXTO_CAPTCHA = /captcha|verify you are human|i'm not a robot|comprueba qu
 
 // ---- Multi-motor (v2) ----
 
-const SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed']; // en orden de intento
+const SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed', 'extension']; // en orden de intento
+
+// ---- Sub-motor extension (vía A, paso 4 del motor-extensión) ----
+// Mapa motor/submotor por sub-motor. `resultados_navegador.motor` tiene
+// CHECK (motor in ('cloudflare','github-actions','termux')), así que los
+// resultados de la extensión van con motor='github-actions' y
+// datos.desafio.submotor='extension'; `intentos_desafio.motor` es texto
+// libre y lleva motor='extension', submotor='chrome-extension' (diseño
+// paso 9). El selector ε-greedy de la extensión lee el historial con
+// ese par, NO con ('github-actions','extension').
+const MOTORES_REGISTRO = {
+  'chromium': { motorResultado: 'github-actions', motorIntento: 'github-actions', submotorIntento: 'chromium' },
+  'firefox': { motorResultado: 'github-actions', motorIntento: 'github-actions', submotorIntento: 'firefox' },
+  'chromium-headed': { motorResultado: 'github-actions', motorIntento: 'github-actions', submotorIntento: 'chromium-headed' },
+  'firefox-headed': { motorResultado: 'github-actions', motorIntento: 'github-actions', submotorIntento: 'firefox-headed' },
+  'extension': { motorResultado: 'github-actions', motorIntento: 'extension', submotorIntento: 'chrome-extension' },
+};
+// Ruta de la extensión, resuelta desde run.mjs (miu-navegador/extension).
+const EXT_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'extension');
+const ARGS_EXTENSION = [
+  '--no-sandbox',
+  '--disable-blink-features=AutomationControlled',
+  `--disable-extensions-except=${EXT_PATH}`,
+  `--load-extension=${EXT_PATH}`,
+  '--silent-debugger-extension-api', // esconde el infobar del depurador
+];
+
+// ID de la extensión desempaquetada: sin `key` en el manifiesto, Chrome lo
+// deriva de la ruta absoluta de la carpeta (SHA-256 de la ruta, primeros
+// 128 bits, nibbles a–p). Verificado en local 2026-12-01 con una extensión
+// mínima: la ruta .../extension-minima-prueba da
+// dbjjolnhfpklbdmelgbdkahainipalcl (coincide con el SW vivo).
+// OJO: context.serviceWorkers()[0] NO es fiable — el navegador trae sus
+// propios service workers de componentes (p. ej. Gemini) que aparecen
+// antes; hay que buscar el SW por su ID. Si el manifiesto fija `key`
+// (diseño §3.4), el ID deja de derivarse de la ruta: el fallback busca por
+// nombre de manifiesto (miu-extension*).
+function idExtensionPorRuta(ruta) {
+  const h = createHash('sha256').update(ruta).digest();
+  let id = '';
+  for (let i = 0; i < 16; i++) {
+    id += String.fromCharCode(97 + (h[i] >> 4));
+    id += String.fromCharCode(97 + (h[i] & 15));
+  }
+  return id;
+}
+
+async function buscarServiceWorkerExtension(context, esperaMs = 15000) {
+  const esperado = `chrome-extension://${idExtensionPorRuta(EXT_PATH)}/background.js`;
+  const inicio = Date.now();
+  while (Date.now() - inicio < esperaMs) {
+    const sw = context.serviceWorkers().find((w) => w.url() === esperado);
+    if (sw) return sw;
+    // Fallback (ID fijado por `key` en el manifiesto): por nombre.
+    for (const w of context.serviceWorkers()) {
+      try {
+        const nombre = await w.evaluate(() => chrome.runtime.getManifest().name);
+        if (typeof nombre === 'string' && nombre.toLowerCase().startsWith('miu-extension')) return w;
+      } catch {}
+    }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return null;
+}
 const MAX_INTENTOS_MULTIMOTOR = 6;
 
 // Escalón de patrones (v2.3): el sustrato del runner es el pool compartido
@@ -236,7 +313,8 @@ async function sustratoYaIntento(tareaId, sustrato) {
 // Elección del perfil para un sub-motor (selector ε-greedy; la pausa y el
 // agotamiento son por sustrato, §4.2 eje 4).
 async function elegirPerfilSubmotor(sub) {
-  const historial = await leerIntentosSistema(SISTEMA_DESAFIO_MULTIMOTOR, 'github-actions', sub, SUSTRATO_RUNNER);
+  const reg = MOTORES_REGISTRO[sub] ?? { motorIntento: 'github-actions', submotorIntento: sub };
+  const historial = await leerIntentosSistema(SISTEMA_DESAFIO_MULTIMOTOR, reg.motorIntento, reg.submotorIntento, SUSTRATO_RUNNER);
   return elegirPerfil({ perfilesDisponibles: PERFILES_RUNNER, intentos: historial, rng: Math.random });
 }
 
@@ -248,13 +326,17 @@ function extraerCodigoError(motivo) {
 
 async function registrarIntento(tarea, resultadoId, desafio, registro) {
   try {
+    // La clave es datos.desafio.submotor ('extension', 'chromium', ...);
+    // el par (motor, submotor) del intento sale del mapa: la extensión
+    // registra motor='extension', submotor='chrome-extension'.
+    const reg = MOTORES_REGISTRO[desafio.submotor] ?? { motorIntento: 'github-actions', submotorIntento: desafio.submotor };
     const fila = {
       tarea_id: tarea.id,
       resultado_id: resultadoId,
       sitio: tarea.sitio ?? 'miu-turnstile-demo.jaimepvicente.workers.dev',
       sistema_desafio: SISTEMA_DESAFIO_MULTIMOTOR,
-      motor: 'github-actions',
-      submotor: desafio.submotor,
+      motor: reg.motorIntento,
+      submotor: reg.submotorIntento,
       sustrato: SUSTRATO_RUNNER,
       perfil_id: registro.perfil_id,
       semilla: registro.semilla,
@@ -292,7 +374,7 @@ async function tomarTarea() {
     if (esMultimotor(cand)) {
       const probados = await motoresProbados(cand.id);
       const quedan = SUBMOTORES.some((s) => !probados.has(`github-actions/${s}`));
-      if (!quedan) continue; // esta ya la probaron los dos sub-motores
+      if (!quedan) continue; // esta ya la probaron todos los sub-motores
       if ((cand.intentos || 0) >= MAX_INTENTOS_MULTIMOTOR) {
         await actualizarTarea(cand, 'necesita_humano');
         continue;
@@ -645,6 +727,183 @@ async function intentarSubmotor(sub, tarea) {
   }
 }
 
+// Sub-motor `extension` (vía A, paso 4 del motor-extensión): el runner
+// lanza un contexto persistente de Chromium con la extensión cargada y
+// habla con su service worker por CDP (sw.evaluate). La extensión ejecuta
+// los pasos (paso 3: actuar, con los 4 perfiles de comportamiento); el
+// veredicto del desafío sigue siendo el del runner (detectarDesafio),
+// igual que los demás sub-motores. CAPTCHA → necesita_humano: en
+// multi-motor solo se observa, nunca clic en el widget.
+// Contrato con la extensión (miu-navegador/extension/background.js, module
+// worker): la superficie vive en `globalThis.__miuExtension` (NO en
+// globales pelados: el worker es `type: module` y sus declaraciones no
+// llegan al global):
+//   __miuExtension.configurar({ supabaseUrl, supabaseAnonKey, navegadorSecret, sustrato, mandoB, sesionPorRunner })
+//   __miuExtension.ejecutarTarea({ id, url, sitio, pasos, perfil, semilla }, { tabId })
+// La sesión la presenta el runner (context.addCookies), como hoy: la
+// extensión NO recibe la clave secreta (supabaseAnonKey: null,
+// navegadorSecret: null; sesionPorRunner: true) y el mando B queda
+// apagado (mandoB: false). La pestaña la crea la propia extensión
+// (ejecutarTrabajo hace chrome.tabs.create cuando no se le pasa tabId):
+// el runner NO navega antes — tras ejecutarTarea, busca la pestaña en
+// context.pages() y observa EL DESAFÍO EN ESA PESTAÑA con detectarDesafio.
+// Si el lanzamiento falla o no aparece el service worker, el sub-motor
+// registra `error` sin tumbar la corrida, igual que los demás.
+// DESAJUSTES DE CONTRATO CONOCIDOS (ver informe paso 4, para el
+// coordinador): (1) validarConfig de la extensión exige supabaseAnonKey
+// y navegadorSecret no vacíos, así que configurar() con los null de vía A
+// hoy lanza; la vía A no tiene esas claves y no debe inventarlas — la
+// extensión debe aceptar nulls con mandoB false. (2) validarTarea
+// descarta perfil/semilla y ejecutarTrabajo llama a ejecutarAccion sin
+// ellos: la acción corre con perfil 'normal' y semilla aleatoria aunque
+// el selector eligiera otro; hay que enhebrarlos.
+async function intentarExtension(tarea) {
+  const datos = {};
+  const sub = 'extension';
+  // Escalón de patrones: el perfil lo elige el selector (por sub-motor,
+  // con el historial de motor='extension', submotor='chrome-extension').
+  // Si el selector veta el combo (pausa/agotado), no se lanza el navegador.
+  const eleccion = await elegirPerfilSubmotor(sub);
+  if (!eleccion.perfil_id) {
+    return {
+      paso: false,
+      noDisponible: true,
+      datos: { desafio: { motor: 'github-actions', submotor: sub, resultado: 'no_disponible', motivo: `selector:${eleccion.razon}`, evidencia: {} } },
+      resumen: `sub-motor ${sub} vetado por el selector (${eleccion.razon})`,
+      error: `selector:${eleccion.razon}`,
+    };
+  }
+  const perfilId = eleccion.perfil_id;
+  const semilla = eleccion.semilla;
+  if (!existsSync(EXT_PATH)) {
+    datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: 'extension_no_encontrada', evidencia: {} };
+    return { paso: false, datos, resumen: `sub-motor ${sub} no disponible (carpeta extension no encontrada: ${EXT_PATH})`, error: 'extension_no_encontrada' };
+  }
+  if (!dominioPermitido(tarea.url)) {
+    datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: 'dominio_no_permitido', evidencia: {} };
+    return { paso: false, datos, resumen: `sub-motor ${sub} no disponible (dominio no permitido: ${tarea.url})`, error: 'dominio_no_permitido' };
+  }
+  let inicioIntento = 0;
+  let registroParcial = null;
+  let context;
+  try {
+    context = await chromium.launchPersistentContext('', {
+      channel: 'chromium',
+      headless: true,
+      args: ARGS_EXTENSION,
+      userAgent: UA_REAL,
+      viewport: { width: 1366, height: 768 },
+      locale: 'es-ES',
+      timezoneId: 'America/Lima',
+    });
+  } catch (e) {
+    const msg = String(e?.message ?? e).slice(0, 500);
+    datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: msg.slice(0, 120), evidencia: {} };
+    return { paso: false, datos, resumen: `fallo al lanzar github-actions/${sub}: ${msg.slice(0, 120)}`, error: msg };
+  }
+  try {
+    // El SW se busca por el ID derivado de la ruta de la extensión (o por
+    // nombre de manifiesto si el ID está fijado por `key`); nunca [0].
+    const sw = await buscarServiceWorkerExtension(context);
+    if (!sw) {
+      datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: 'sin_service_worker', evidencia: {} };
+      return { paso: false, datos, resumen: `sub-motor ${sub} sin service worker (la extension no arranco)`, error: 'sin_service_worker' };
+    }
+    // Configurar la extensión: sustrato github-actions, mando B apagado.
+    // supabaseAnonKey: null, navegadorSecret: null — el runner usa la
+    // SECRET_KEY, no la anon, y no tiene el secreto del Worker; la sesión
+    // la presenta el runner con addCookies (sesionPorRunner: true).
+    await sw.evaluate((cfg) => {
+      const api = globalThis.__miuExtension;
+      if (!api || typeof api.configurar !== 'function') throw new Error('__miuExtension.configurar no disponible en el service worker');
+      return api.configurar(cfg);
+    }, { supabaseUrl: SUPABASE_URL, supabaseAnonKey: null, navegadorSecret: null, sustrato: SUSTRATO_RUNNER, mandoB: false, sesionPorRunner: true });
+    const sesion = await cargarSesion(tarea.sitio);
+    if (sesion && sesion.cookies) {
+      try {
+        await context.addCookies(sesion.cookies);
+      } catch {}
+    }
+    inicioIntento = Date.now();
+    // Ejecutar la tarea por la extensión (crea su pestaña y actúa en
+    // ella, con el perfil sorteado; el comportamiento vive en la extensión).
+    await sw.evaluate((args) => {
+      const api = globalThis.__miuExtension;
+      if (!api || typeof api.ejecutarTarea !== 'function') throw new Error('__miuExtension.ejecutarTarea no disponible en el service worker');
+      return api.ejecutarTarea(args.tarea, args.opts);
+    }, { tarea: { id: tarea.id, url: tarea.url, sitio: tarea.sitio ?? null, pasos: tarea.pasos ?? [], perfil: perfilId, semilla }, opts: {} });
+    // La pestaña de la tarea es la que creó la extensión: observar el
+    // desafío en ESA pestaña (la autoridad del veredicto es el runner).
+    const paginas = context.pages().filter((p) => {
+      const u = p.url();
+      return u && u !== 'about:blank';
+    });
+    const page = paginas[paginas.length - 1];
+    if (!page) {
+      datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: 'sin_pagina_observacion', evidencia: {} };
+      return { paso: false, datos, registro: registroParcial, resumen: `sub-motor ${sub} sin pagina para observar tras ejecutarTarea`, error: 'sin_pagina_observacion' };
+    }
+    const desafio = await detectarDesafio(page);
+    const telemetria = await leerTelemetriaDemo(page);
+    if (telemetria) desafio.evidencia.telemetria = telemetria;
+    datos.desafio = {
+      motor: 'github-actions',
+      submotor: sub,
+      resultado: desafio.superado ? 'superado' : 'humano',
+      motivo: desafio.motivo ?? null,
+      evidencia: desafio.evidencia,
+    };
+    datos.desafio.perfil = perfilId;
+    datos.desafio.semilla = semilla;
+    registroParcial = {
+      perfil_id: perfilId,
+      semilla,
+      senales: {
+        bezier: perfilId !== 'silencioso',
+        jitter: perfilId !== 'silencioso',
+        overshoot: perfilId !== 'silencioso',
+        tecleo_lognormal: false,
+        scroll_inercial: perfilId !== 'silencioso',
+        dwell_ms: null,
+        headed: false,
+        stealth: true,
+        canal_chrome: true, // actúa por chrome.debugger desde dentro
+        extension: true,
+        cookies_presentes: !!sesion,
+        eventos_raton_observados: telemetria?.mousemove ?? 0,
+        eventos_teclado_observados: telemetria?.keydown ?? 0,
+        eventos_rueda_observados: telemetria?.wheel ?? 0,
+        ip_tipo: 'datacenter',
+      },
+      duracion_ms: Date.now() - inicioIntento,
+    };
+    if (!desafio.presente) {
+      const titulo = await page.title();
+      datos.titulo = titulo;
+      return { paso: true, datos, registro: registroParcial, resumen: `lectura sin desafio (${sub}): ${titulo}`, error: null };
+    }
+    if (desafio.superado) {
+      return { paso: true, datos, registro: registroParcial, resumen: `desafio superado (managed, sin puzzle) en github-actions/${sub}`, error: null };
+    }
+    return {
+      paso: false,
+      datos,
+      registro: registroParcial,
+      resumen: `desafio no superado en github-actions/${sub} (${desafio.motivo})`,
+      error: `desafio no superado en github-actions/${sub} (${desafio.motivo})`,
+    };
+  } catch (e) {
+    const msg = String(e?.message ?? e).slice(0, 500);
+    datos.desafio = { motor: 'github-actions', submotor: sub, resultado: 'error', motivo: msg.slice(0, 120), evidencia: {} };
+    if (registroParcial) registroParcial.duracion_ms = inicioIntento > 0 ? Date.now() - inicioIntento : null;
+    return { paso: false, datos, registro: registroParcial, resumen: `fallo en github-actions/${sub}: ${msg.slice(0, 120)}`, error: msg };
+  } finally {
+    try {
+      await context.close();
+    } catch {}
+  }
+}
+
 async function main() {
   const tarea = await tomarTarea();
   if (!tarea) {
@@ -675,7 +934,7 @@ async function main() {
         continue;
       }
       console.log(`Probando sub-motor ${sub}...`);
-      const intento = await intentarSubmotor(sub, tarea);
+      const intento = sub === 'extension' ? await intentarExtension(tarea) : await intentarSubmotor(sub, tarea);
       ultimoResultadoId = await escribirResultado(tarea, intento.resumen, intento.datos, intento.error);
       if (intento.registro && intento.datos.desafio) {
         await registrarIntento(tarea, ultimoResultadoId, intento.datos.desafio, intento.registro);
