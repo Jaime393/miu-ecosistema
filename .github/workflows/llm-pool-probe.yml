@@ -5,6 +5,10 @@ name: LLM Pool Probe (disparar con keys desde relay)
 # (antes: anon literal de Panteón, proyecto borrado -> 401 y 0 claves en silencio);
 # fallo visible si la lectura del pool falla o viene vacía;
 # rama javier con su pool de 4 claves; reporte a miu-gossip (Worker vivo).
+# Reparado 2026-12-02 (frente 25): reintentos por clave (3 intentos, 1 s/3 s);
+# 429 -> veredicto rate_limit (no invalida); 401/403 solo invalida si se
+# repite en los 3 intentos; transporte/timeout -> sin_veredicto;
+# proveedor Anthropic (sk-ant-api) + prefijo AIza -> google_ai_studio.
 on:
   workflow_dispatch:
     inputs:
@@ -76,6 +80,8 @@ jobs:
           PROVIDERS = [
             {"prefix": "AQ.",       "provider": "google_ai_studio",
              "url": "https://generativelanguage.googleapis.com/v1beta/models?key={key}", "auth": "query"},
+            {"prefix": "AIza",      "provider": "google_ai_studio",
+             "url": "https://generativelanguage.googleapis.com/v1beta/models?key={key}", "auth": "query"},
             {"prefix": "nvapi-",    "provider": "nvidia_nim",
              "url": "https://integrate.api.nvidia.com/v1/models", "auth": "bearer"},
             {"prefix": "sk-or-v1-", "provider": "openrouter",
@@ -84,30 +90,63 @@ jobs:
              "url": "https://router.requesty.ai/v1/models", "auth": "bearer"},
             {"prefix": "gsk_",      "provider": "groq",
              "url": "https://api.groq.com/openai/v1/models", "auth": "bearer"},
+            {"prefix": "sk-ant-api", "provider": "anthropic",
+             "url": "https://api.anthropic.com/v1/models", "auth": "x-api-key",
+             "headers": {"anthropic-version": "2023-06-01"}},
             {"prefix": "sk-",       "provider": "deepseek",
              "url": "https://api.deepseek.com/v1/models", "auth": "bearer"},
           ]
 
           def probe(key):
+              # Hasta 3 intentos por proveedor (esperas 1 s, 3 s). Un solo
+              # intento no es veredicto: el runner comparte IP y un 429 por
+              # rate-limit caia antes en el mismo camino que un 401.
+              #   200 en cualquier intento          -> viva
+              #   401/403 en los 3 intentos         -> invalida_401
+              #   429 en los 3 intentos             -> rate_limit (no invalida)
+              #   resto (timeout, transporte, 5xx)  -> sin_veredicto (no invalida)
               prefix = key[:10]
               candidates = [p for p in PROVIDERS if key.startswith(p['prefix'])] or PROVIDERS
+              codes = []
+              saw_429 = False
+              saw_401 = False
               for p in candidates:
                   url = p['url'].replace('{key}', key)
                   headers = {'Content-Type': 'application/json'}
                   if p['auth'] == 'bearer': headers['Authorization'] = f'Bearer {key}'
                   elif p['auth'] == 'x-api-key': headers['x-api-key'] = key
-                  try:
-                      req = urllib.request.Request(url, headers=headers)
-                      t0 = time.time()
-                      with urllib.request.urlopen(req, timeout=8) as r:
-                          d = json.loads(r.read())
-                          models = [m.get('id','') for m in (d.get('models') or d.get('data') or [])[:3]]
-                          return {'prefix': prefix, 'provider': p['provider'], 'valid': True,
-                                  'models': models, 'latency_ms': int((time.time()-t0)*1000)}
-                  except urllib.error.HTTPError as e:
-                      if e.code in (401,403): continue
-                  except: pass
-              return {'prefix': prefix, 'provider': None, 'valid': False}
+                  for hk, hv in p.get('headers', {}).items(): headers[hk] = hv
+                  attempt_codes = []
+                  for attempt in range(3):
+                      try:
+                          req = urllib.request.Request(url, headers=headers)
+                          t0 = time.time()
+                          with urllib.request.urlopen(req, timeout=8) as r:
+                              d = json.loads(r.read())
+                              models = [m.get('id','') for m in (d.get('models') or d.get('data') or [])[:3]]
+                              return {'prefix': prefix, 'provider': p['provider'], 'valid': True,
+                                      'veredicto': 'viva', 'models': models,
+                                      'latency_ms': int((time.time()-t0)*1000),
+                                      'codes': codes + [200]}
+                      except urllib.error.HTTPError as e:
+                          attempt_codes.append(e.code)
+                      except Exception:
+                          attempt_codes.append('err')
+                      if attempt < 2:
+                          time.sleep(1 if attempt == 0 else 3)
+                  codes.extend(attempt_codes)
+                  if attempt_codes and all(c == 429 for c in attempt_codes):
+                      saw_429 = True
+                  elif attempt_codes and all(c in (401, 403) for c in attempt_codes):
+                      saw_401 = True
+              if saw_429:
+                  veredicto = 'rate_limit'
+              elif saw_401:
+                  veredicto = 'invalida_401'
+              else:
+                  veredicto = 'sin_veredicto'
+              return {'prefix': prefix, 'provider': None, 'valid': False,
+                      'veredicto': veredicto, 'codes': codes}
 
           results = []
           for entry in entries:
@@ -115,19 +154,30 @@ jobs:
               if not key or len(key) < 10: continue
               r = probe(key)
               r['clave'] = entry.get('clave', '')
-              print(f"{entry.get('clave','?')}: {r.get('provider','?')} valid={r['valid']}")
+              print(f"{entry.get('clave','?')}: {r.get('provider','?')} valid={r['valid']} veredicto={r.get('veredicto','?')}")
               results.append(r)
               time.sleep(0.4)
 
-          validas = sum(1 for r in results if r['valid'])
+          validas = sum(1 for r in results if r.get('veredicto') == 'viva')
+          invalidas_401 = sum(1 for r in results if r.get('veredicto') == 'invalida_401')
+          rate_limit = sum(1 for r in results if r.get('veredicto') == 'rate_limit')
+          sin_veredicto = sum(1 for r in results if r.get('veredicto') == 'sin_veredicto')
+          # sin_proveedor: reservado para claves cuyo proveedor no implementa
+          # el probe (hoy 0: Anthropic ya esta implementado). Nunca invalida.
+          sin_proveedor = sum(1 for r in results if r.get('veredicto') == 'sin_proveedor')
           out = {'ts': datetime.datetime.utcnow().isoformat()+'Z',
                  'source': os.environ.get('SOURCE', 'metabolico'),
-                 'total': len(results), 'validas': validas, 'resultados': results}
+                 'total': len(results), 'validas': validas,
+                 'invalidas_401': invalidas_401, 'rate_limit': rate_limit,
+                 'sin_veredicto': sin_veredicto, 'sin_proveedor': sin_proveedor,
+                 'resultados': results}
 
           pathlib.Path('observabilidad').mkdir(exist_ok=True)
           with open('observabilidad/key_registry.json', 'w') as f:
               json.dump(out, f, indent=2, ensure_ascii=False)
-          print(f'Resultado: {validas}/{len(results)} validas')
+          print(f'Resultado: {validas}/{len(results)} validas, '
+                f'{invalidas_401} invalidas_401, {rate_limit} rate_limit, '
+                f'{sin_veredicto} sin_veredicto, {sin_proveedor} sin_proveedor')
           EOPY
         env:
           POOL_JSON: '${{ steps.pool.outputs.pool }}'
@@ -145,8 +195,12 @@ jobs:
           # Reportar al gossip vivo (miu-gossip Worker, ingesta; los campos van dentro de payload)
           VALIDAS=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('validas',0))" 2>/dev/null || echo 0)
           TOTAL=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('total',0))" 2>/dev/null || echo 0)
+          INVALIDAS=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('invalidas_401',0))" 2>/dev/null || echo 0)
+          RATE_LIMIT=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('rate_limit',0))" 2>/dev/null || echo 0)
+          SIN_VEREDICTO=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('sin_veredicto',0))" 2>/dev/null || echo 0)
+          SIN_PROVEEDOR=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('sin_proveedor',0))" 2>/dev/null || echo 0)
           curl -sf -X POST "$GOSSIP_URL" \
             -H 'Content-Type: application/json' \
-            -d "{\"origen\":\"gh-llm-pool-probe\",\"tipo\":\"llm_pool_verificado\",\"payload\":{\"validas\":$VALIDAS,\"total\":$TOTAL,\"source\":\"${SOURCE:-metabolico}\"}}" || true
+            -d "{\"origen\":\"gh-llm-pool-probe\",\"tipo\":\"llm_pool_verificado\",\"payload\":{\"validas\":$VALIDAS,\"total\":$TOTAL,\"invalidas_401\":$INVALIDAS,\"rate_limit\":$RATE_LIMIT,\"sin_veredicto\":$SIN_VEREDICTO,\"sin_proveedor\":$SIN_PROVEEDOR,\"source\":\"${SOURCE:-metabolico}\"}}" || true
         env:
           SOURCE: '${{ steps.pool.outputs.source }}'
