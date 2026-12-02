@@ -1,13 +1,12 @@
 {
-  "ts": "2026-12-02T17:39:31.180667Z",
-  "cobertura_flow_id_pct": 25.51,
-  "eco_ratio_pct": 12.24,
-  "total_eventos_muestra": 196,
+  "ts": "2026-12-02T23:43:58.465829Z",
+  "cobertura_flow_id_pct": 96.17,
+  "eco_ratio_pct": 13.11,
+  "total_eventos_muestra": 183,
   "alertas": [
-    "CRITICO: cobertura flow_id 25.51% < 30%",
-    "ALERTA: eco_ratio 12.24% > 5%"
+    "ALERTA: eco_ratio 13.11% > 5%"
   ],
-  "estado": "critico",
+  "estado": "alerta",
   "nodos_prioritarios_adopcion": [
     "jardinero-autonomo",
     "autonomo-claude",
