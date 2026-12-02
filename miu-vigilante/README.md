@@ -27,6 +27,18 @@ en ~21 subrequests y el cursor avanza solo, sin reset manual. (El primer
 intento, un solo array mezclado, tropezó con PGRST102: PostgREST exige
 claves uniformes en bulk insert.)
 
+**v3.2 (2026-12-02, frente 28, escritura doble):** además de
+`tokens_estado`, cada veredicto de la tanda se escribe también en Canada
+`veredictos_frente` con frente `vigilante-worker` (UPSERT por
+(clave, frente); 1 POST por tanda). Mapeo: vivo → `viva` [200]; muerto →
+`invalida_401` [http]; sin_veredicto con 429 → `rate_limit` ([429] o [] si
+omitido); sin_veredicto con 403 → `bloqueada_frente` [403] (¡nunca muerte
+por un 403!); resto → `sin_veredicto` [http] o []. Best-effort: si la
+escritura doble falla, el error va a `errores` y al log, y la ronda sigue
+(gossip y cursor se escriben igual). El resumen de la tanda lleva
+`veredictos_frente_escritos`. Coste: +1 subrequest por tanda (~22 total).
+Ver `veredictos_frente_20261202.md` (§4 mapa, §5 regla de muerte).
+
 - **Fuente:** `relay_config` de Coord (groq_pool, Gemini, OpenRouter,
   Requesty, Nvidia, DeepSeek, cfut_ en sobres + pool, cfk_ en pool +
   mapas de correo, PATs Supabase) y Canada (mismos patrones LLM,
