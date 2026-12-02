@@ -23,6 +23,19 @@
  * con este mismo formato antes de desplegar v3; v3 la re-verificará sola en
  * su vuelta y subirá fallos_consecutivos.
  *
+ * v3.1 (2026-12-02, gossip atascado): los veredictos se escriben en
+ * upsert por lotes (agrupados por estado) en vez de un POST por nombre.
+ * Las tandas con muchos espejos (Vercel: 34 nombres en 12 unidades)
+ * llegaban a 4 lecturas + 12 pruebas + 34 escrituras = 50 subrequests,
+ * el tope del plan free: la escritura de gossip (n.º 51) y la del cursor
+ * (n.º 52) fallaban siempre y el cursor se quedaba atascado (156/187
+ * desde las 06:30 UTC del 2026-12-02; key17 re-probada en cada tanda,
+ * fallos_consecutivos inflado a 19). Con el upsert la tanda queda en
+ * ~21 subrequests (4 + 12 + 3 + 1 + 1) y el cursor vuelve a avanzar solo,
+ * sin reset manual. El primer intento (un solo array mezclado) tropezó
+ * con PGRST102: PostgREST exige claves uniformes en bulk insert, por
+ * eso el agrupado por estado.
+ *
  * REGLAS DURAS (skills miu_token_verifier + miu_llm_pool_probe):
  *  - NUNCA valores de claves en el código, en el repo, en gossip, en
  *    tokens_estado ni en los logs. Los valores viven solo en memoria
@@ -135,9 +148,11 @@ async function leerFilaRelay(
 // lecturas por tanda y la tanda superaba el límite de 50 subrequests
 // por invocación del plan free: el cursor no se escribía, la tanda se
 // repetía y `fallos_consecutivos` se inflaba (incidencia 2026-12-02
-// ~00:40 UTC, 16 tandas atascadas en 48–60). Con 2 lecturas la tanda
-// queda en ~30-40 subrequests (12 probar + ~20 escrituras de veredicto
-// + gossip + cursor).
+// ~00:40 UTC, 16 tandas atascadas en 48–60). Con 2 lecturas + upsert por
+// lotes (v3.1) la tanda queda en ~19 subrequests (4 lecturas + 12 pruebas
+// + 1 escritura de veredictos + gossip + cursor); el mismo atasco volvió
+// en v3 por el otro lado (34 escrituras de veredicto en tandas Vercel
+// con muchos espejos: 4 + 12 + 34 = 50, gossip n.º 51, cursor n.º 52).
 async function leerTodoRelay(
   env: Env,
   base: string,
@@ -511,12 +526,25 @@ function clasificar(proveedor: Proveedor, p: Prueba): { estado: Veredicto['estad
 
 // ---- Escritura de veredictos (Canada) ----
 
+// v3.1: UN upsert por lotes en vez de un POST por nombre. Un POST por
+// nombre consumía un subrequest por nombre y las tandas con muchos
+// espejos (Vercel: 34 nombres en 12 unidades) llegaban a 50 subrequests
+// antes del gossip; el gossip y el cursor no se escribían nunca y la
+// tanda se repetía (2026-12-02). OJO PostgREST: un bulk insert exige
+// las MISMAS claves en todos los objetos (PGRST102 "All object keys
+// must match") — por eso se agrupa por estado (vivo/muerto/sin_veredicto,
+// cada grupo con sus claves uniformes; 3 POST como máximo) en vez de
+// mandar un solo array mezclado, y NO se rellenan con null las claves
+// que no aplican (un null en upsert borraría el ultimo_ok/ultimo_fallo
+// guardado).
 async function escribirVeredictos(
   env: Env,
   veredictos: Veredicto[],
   prevFallos: Map<string, number>,
 ): Promise<void> {
+  if (veredictos.length === 0) return;
   const ahora = new Date().toISOString();
+  const grupos: Record<string, Record<string, unknown>[]> = { vivo: [], muerto: [], sin_veredicto: [] };
   for (const v of veredictos) {
     const prev = prevFallos.get(v.clave) ?? 0;
     const fila: Record<string, unknown> = {
@@ -535,14 +563,22 @@ async function escribirVeredictos(
     } else {
       fila.fallos_consecutivos = prev; // sin veredicto: no cuenta como fallo
     }
-    const r = await sbWrite(env, 'tokens_estado?on_conflict=clave', {
-      method: 'POST',
-      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify(fila),
-    });
-    if (!r.ok) {
-      const detalle = await r.text().catch(() => '');
-      throw new Error(`escribir tokens_estado ${v.clave}: HTTP ${r.status} ${detalle.slice(0, 120)}`);
+    grupos[v.estado].push(fila);
+  }
+  // Un POST por grupo (claves uniformes dentro del grupo); en trozos de
+  // 100 filas por si una tanda futura crece; hoy son 3 POST como máximo.
+  for (const [estado, filas] of Object.entries(grupos)) {
+    for (let i = 0; i < filas.length; i += 100) {
+      const trozo = filas.slice(i, i + 100);
+      const r = await sbWrite(env, 'tokens_estado?on_conflict=clave', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(trozo),
+      });
+      if (!r.ok) {
+        const detalle = await r.text().catch(() => '');
+        throw new Error(`escribir tokens_estado ${estado} (${trozo.length} filas): HTTP ${r.status} ${detalle.slice(0, 120)}`);
+      }
     }
   }
 }
