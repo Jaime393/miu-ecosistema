@@ -9,6 +9,12 @@ Uso: python3 generar_worker_sustrato_20261201.py <sustrato> <cron> <slug>
   slug 'main': aplica el cableado al Worker principal (worker/src/index.ts)
   y añade SUSTRATO=jaimepvicente a su wrangler.toml (cron */10 sin cambio).
   El generador se niega a aplicar dos veces (las anclas ya no existen).
+Vía rápida 2.4 (2026-12-01): si la base ya lleva el cableado 2.3, las
+anclas R1–R13 ya no existen; en ese caso el generador NO re-aplica el
+cableado: solo propaga worker/src/index.ts (que ya lleva el cambio 2.4)
+a la variante, ajustando la cabecera a "variante por sustrato", y
+reescribe wrangler.toml con el cron dado. En modo main con cableado ya
+aplicado no hace nada (el principal se edita directo).
 """
 import os, shutil, sys
 
@@ -190,6 +196,63 @@ def main():
     if main_mode:
         # En modo main se parte del index.ts principal (no de una copia).
         index = open(os.path.join(dest, 'src', 'index.ts'), encoding='utf-8').read()
+
+    # Vía rápida 2.4: la base ya lleva el cableado 2.3 (R1–R13 aplicados);
+    # re-aplicarlo abortaría (anclas inexistentes). Solo se propaga el
+    # index.ts tal cual (ya con GH_SUBMOTORES + 'extension' y /salud
+    # 2.4-extension) y se ajusta la cabecera a variante por sustrato.
+    CABLEADO = "import { elegirPerfil, limitesPermitido } from './selector';"
+    CABECERA_24_MAIN = (
+        " * Versión 2.4.1-contador (2026-12-02): sincronizarIntentos + tope 6→8. Antes 2.4-extension (2026-12-01): sub-motor `extension` en\n"
+        " * GH_SUBMOTORES (vía A del motor-extensión, paso 4); /salud responde\n"
+        " * `2.4-extension`. La extensión NO corre en el Worker: vive en el\n"
+        " * runner (github-actions/extension, resultado `github-actions/\n"
+        " * extension`); aquí solo se evita cerrar la tarea antes de que la\n"
+        " * pruebe.\n"
+    )
+    CABECERA_24_VARIANTE = (
+        " * Versión 2.4.1-contador (2026-12-02, variante por sustrato): sincronizarIntentos + tope 6→8. Antes 2.4-extension (2026-12-01):\n"
+        " * sub-motor `extension` en GH_SUBMOTORES (vía A del motor-extensión,\n"
+        " * paso 4). Generada por generar_worker_sustrato_20261201.py desde\n"
+        " * worker/src/index.ts.\n"
+    )
+    if CABLEADO in index:
+        assert '2.4-extension' in index, "la base no lleva aún el cambio 2.4 (GH_SUBMOTORES + 'extension', /salud)"
+        if main_mode:
+            print("modo main: cableado 2.3 + cambio 2.4 ya en worker/src/index.ts; nada que hacer")
+            return
+        index = reemplazar(index, CABECERA_24_MAIN, CABECERA_24_VARIANTE, "cabecera 2.4 variante")
+        with open(os.path.join(dest, 'src', 'index.ts'), 'w', encoding='utf-8', newline='') as f:
+            f.write(index)
+        shutil.copy(os.path.join(SRC, 'src', 'selector.ts'), os.path.join(dest, 'src', 'selector.ts'))
+        shutil.copy(os.path.join(SRC, 'package.json'), os.path.join(dest, 'package.json'))
+        shutil.copy(os.path.join(SRC, 'tsconfig.json'), os.path.join(dest, 'tsconfig.json'))
+        wrangler = f'''# miu-navegador — variante por sustrato ({sustrato})
+# Generada por generar_worker_sustrato_20261201.py. Despliegue:
+#   python3 escalon_desplegar_20261201.py <este dir> <account_short> --secret SUPABASE_SECRET_KEY=navegador_worker_supabase_secret --secret NAVEGADOR_SECRET=navegador_secret
+# Secretos NUNCA aquí, solo con `wrangler secret put`.
+
+name = "miu-navegador"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+compatibility_flags = ["nodejs_compat"]
+
+browser = {{ binding = "BROWSER" }}
+
+[triggers]
+crons = ["{cron}"]
+
+[vars]
+SUPABASE_URL = "https://fxmupxpwzzxnjcscpyuw.supabase.co"
+SUSTRATO = "{sustrato}"
+'''
+        with open(os.path.join(dest, 'wrangler.toml'), 'w', encoding='utf-8', newline='') as f:
+            f.write(wrangler)
+        nm = os.path.join(dest, 'node_modules')
+        if not os.path.exists(nm):
+            os.symlink(os.path.join(SRC, 'node_modules'), nm)
+        print(f"generado (vía rápida 2.4): {dest} (sustrato={sustrato}, cron={cron})")
+        return
 
     # R1: cabecera de versión
     if main_mode:
