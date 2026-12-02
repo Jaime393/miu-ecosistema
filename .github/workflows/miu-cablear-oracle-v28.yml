@@ -34,11 +34,13 @@ jobs:
       - name: 1 - Salud de oraculos (cascada)
         run: |
           H1=$(curl -sf --max-time 10 "$ORACLE_CF/health" 2>/dev/null || echo '')
-          H3=$(curl -sf --max-time 10 "$RELAY_V215" 2>/dev/null || echo '')
+          H2=$(curl -sf --max-time 10 "$ORACLE_FIN" 2>/dev/null || echo '')
+          H3=$(curl -sf --max-time 60 -X POST "$RELAY_V215" -H 'Content-Type: application/json' -d '{"message":"ping"}' 2>/dev/null || echo '')
           echo "v34 CF:  ${H1:0:120}"
+          echo "oraculo-fin: ${H2:0:120}"
           echo "relay215: ${H3:0:120}"
-          # v34 es el principal; si ambos muertos, fallar ruidoso
-          if [ -z "$H1" ] && [ -z "$H3" ]; then echo "ERROR: todos los oraculos muertos"; exit 1; fi
+          # v34 es el principal; si los tres muertos, fallar ruidoso
+          if [ -z "$H1" ] && [ -z "$H2" ] && [ -z "$H3" ]; then echo "ERROR: todos los oraculos muertos"; exit 1; fi
           if [ -n "$H1" ]; then echo "PRIMARY=cf" >> $GITHUB_ENV; else echo "PRIMARY=relay" >> $GITHUB_ENV; fi
 
       - name: 2 - Test real (pregunta viva, latencia LLM variable 1-60s+)
@@ -137,4 +139,3 @@ jobs:
           post "{\"tipo\":\"redeploy_buscar_corpus\",\"prioridad\":5,\"origen\":\"github-action-cablear\",\"payload\":{\"flow_id\":\"cablear-$TS\",\"tarea\":\"Redeployar buscar-corpus-miu4 en Vercel (404 DEPLOYMENT_NOT_FOUND): el flujo corpus-cache del oracle dependia de el. Si no se puede, deprecar y purgar referencias\"},\"ts\":\"$TS\"}"
           post "{\"tipo\":\"verificar_consumers_oracle\",\"prioridad\":2,\"origen\":\"github-action-cablear\",\"payload\":{\"flow_id\":\"cablear-$TS\",\"tarea\":\"Verificar consumers de oracle_ask_url_override: apuntaba al v24 muerto (edge fepyzx caido), ahora apunta al CF v34. Confirmar que los 36 crons que llaman oracle usen oracle_ask_url\"},\"ts\":\"$TS\"}"
           post "{\"tipo\":\"auditar_workflows_oracle\",\"prioridad\":5,\"origen\":\"github-action-cablear\",\"payload\":{\"flow_id\":\"cablear-$TS\",\"tarea\":\"Workflows que llamaban oracle-ask-v27/v28 vercel ya parcheados a cascada CF v34 + relay v215 (miu-fix-groq-alias). Verificar proxima corrida 05:32Z\"},\"ts\":\"$TS\"}"
-
