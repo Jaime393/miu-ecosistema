@@ -36,6 +36,17 @@
  * con PGRST102: PostgREST exige claves uniformes en bulk insert, por
  * eso el agrupado por estado.
  *
+ * v3.2 (2026-12-02, frente 28, escritura doble): además de tokens_estado,
+ * cada veredicto de la tanda se escribe también en Canada `veredictos_frente`
+ * con frente 'vigilante-worker' (UPSERT por (clave, frente); ver
+ * escribirVeredictosFrente). El mapeo es: vivo → viva [200]; muerto →
+ * invalida_401 [http]; sin_veredicto con 429 → rate_limit ([429] o [] si
+ * omitido_429); sin_veredicto con 403 → bloqueada_frente [403] (¡nunca
+ * muerte por un 403!); resto sin_veredicto → sin_veredicto [http] o [].
+ * La escritura doble es best-effort: si falla, el error va a `errores` y
+ * al log, y la ronda SIGUE (gossip y cursor se escriben igual). Coste:
+ * +1 subrequest por tanda (~22 total, lejos del tope 50).
+ *
  * REGLAS DURAS (skills miu_token_verifier + miu_llm_pool_probe):
  *  - NUNCA valores de claves en el código, en el repo, en gossip, en
  *    tokens_estado ni en los logs. Los valores viven solo en memoria
@@ -583,6 +594,69 @@ async function escribirVeredictos(
   }
 }
 
+// ---- Escritura doble (v3.2, frente 28) ----
+
+// Cada veredicto de la tanda se escribe ADEMÁS en Canada `veredictos_frente`
+// (tabla aditiva del frente 26; tokens_estado no se toca). PK (clave, frente):
+// el UPSERT guarda el ÚLTIMO veredicto de este frente por clave, que es lo
+// que usa la regla de muerte multi-frente (§5 de
+// veredictos_frente_20261202.md).
+//
+// Mapeo Veredicto -> veredicto por frente (desde {estado, http, nota}):
+//  - vivo → 'viva', codes [200].
+//  - muerto → 'invalida_401', codes [http]. El clasificar del vigilante
+//    solo marca muerto con códigos de token inválido (401 en LLM/HF/
+//    Supabase, 401/403 en Vercel con la excepción documentada, 400/401/
+//    403 en cloudflare/cfk): NUNCA un 403 genérico.
+//  - sin_veredicto, nota 'rate_limit_429' u 'omitido_429' → 'rate_limit',
+//    codes [429] o [] si omitido (http null: no se probó).
+//  - sin_veredicto, http 403 → 'bloqueada_frente', codes [403]. ¡Nunca
+//    muerte por un 403! (Groq desde el Worker: WAF/IP del frente.)
+//  - sin_veredicto, http 400 u otro → 'sin_veredicto', codes [http].
+//  - sin_veredicto, transporte (http null) → 'sin_veredicto', codes [].
+// El vigilante prueba una vez por unidad (con 1 reintento solo por
+// transporte): codes lleva lo que vio, sin inventar repeticiones.
+//
+// Best-effort: el llamador envuelve en try/catch; si falla, el error va a
+// `errores` y al log, y la ronda SIGUE (gossip y cursor se escriben igual).
+// Coste: 1 POST por tanda (trozos de 100 filas), ~22 subrequests en total.
+const FRENTE_VIGILANTE = 'vigilante-worker';
+
+function mapearVeredictoFrente(v: Veredicto): { veredicto: string; codes: number[] } {
+  if (v.estado === 'vivo') return { veredicto: 'viva', codes: [200] };
+  if (v.estado === 'muerto') return { veredicto: 'invalida_401', codes: v.http !== null ? [v.http] : [] };
+  if (v.nota === 'rate_limit_429') return { veredicto: 'rate_limit', codes: [429] };
+  if (v.nota === 'omitido_429') return { veredicto: 'rate_limit', codes: [] };
+  if (v.http === 403) return { veredicto: 'bloqueada_frente', codes: [403] };
+  if (v.http !== null) return { veredicto: 'sin_veredicto', codes: [v.http] };
+  return { veredicto: 'sin_veredicto', codes: [] };
+}
+
+async function escribirVeredictosFrente(env: Env, veredictos: Veredicto[]): Promise<number> {
+  if (veredictos.length === 0) return 0;
+  const ahora = new Date().toISOString();
+  // Claves uniformes en TODAS las filas (PGRST102): {clave, frente,
+  // veredicto, codes, ts}. Sin agrupar por veredicto: el upsert es por
+  // (clave, frente) y el array mezclado vale.
+  const filas: Record<string, unknown>[] = veredictos.map((v) => {
+    const m = mapearVeredictoFrente(v);
+    return { clave: v.clave, frente: FRENTE_VIGILANTE, veredicto: m.veredicto, codes: m.codes, ts: ahora };
+  });
+  for (let i = 0; i < filas.length; i += 100) {
+    const trozo = filas.slice(i, i + 100);
+    const r = await sbWrite(env, 'veredictos_frente?on_conflict=clave,frente', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(trozo),
+    });
+    if (!r.ok) {
+      const detalle = await r.text().catch(() => '');
+      throw new Error(`escribir veredictos_frente (${trozo.length} filas): HTTP ${r.status} ${detalle.slice(0, 120)}`);
+    }
+  }
+  return filas.length;
+}
+
 async function escribirGossip(
   env: Env,
   resumen: Record<string, unknown>,
@@ -635,6 +709,7 @@ interface ResumenTanda {
   por_proveedor: Record<string, { probadas: number; vivos: number; muertos: number; sin_veredicto: number }>;
   vuelta_completa: boolean;
   cfk_sin_email: number;
+  veredictos_frente_escritos: number;
   errores: string[];
 }
 
@@ -731,6 +806,17 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     errores.push(String((e as Error)?.message ?? e).slice(0, 200));
   }
 
+  // Escritura doble (v3.2, frente 28): best-effort. Si falla, el error va
+  // a `errores` y al log, y la ronda SIGUE (gossip y cursor se escriben igual).
+  let veredictosFrenteEscritos = 0;
+  try {
+    veredictosFrenteEscritos = await escribirVeredictosFrente(env, veredictos);
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e).slice(0, 200);
+    errores.push(msg);
+    console.error('miu-vigilante veredictos_frente:', msg);
+  }
+
   const vivos = veredictos.filter((v) => v.estado === 'vivo').length;
   const muertos = veredictos.filter((v) => v.estado === 'muerto').length;
   const sinVeredicto = veredictos.filter((v) => v.estado === 'sin_veredicto').length;
@@ -750,6 +836,7 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     por_proveedor: porProveedor,
     vuelta_completa: vueltaCompleta,
     cfk_sin_email: cfkSinEmail,
+    veredictos_frente_escritos: veredictosFrenteEscritos,
     errores,
     ts: new Date().toISOString(),
   };
@@ -800,6 +887,7 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     por_proveedor: porProveedor,
     vuelta_completa: vueltaCompleta,
     cfk_sin_email: cfkSinEmail,
+    veredictos_frente_escritos: veredictosFrenteEscritos,
     errores,
   };
 }
