@@ -1,5 +1,5 @@
 {
-  "ts": "2026-12-02T18:12:28.634944Z",
+  "ts": "2026-12-02T18:13:32.140124Z",
   "source": "javier",
   "total": 4,
   "validas": 3,
@@ -18,7 +18,7 @@
         "zai/glm-5.4",
         "sference/mammoth-1"
       ],
-      "latency_ms": 952,
+      "latency_ms": 822,
       "codes": [
         200
       ],
@@ -46,7 +46,7 @@
         "",
         ""
       ],
-      "latency_ms": 111,
+      "latency_ms": 178,
       "codes": [
         200
       ],
@@ -62,7 +62,7 @@
         "amazon/ergo-1.0",
         "scaledown/toolcall:free"
       ],
-      "latency_ms": 763,
+      "latency_ms": 733,
       "codes": [
         200
       ],
