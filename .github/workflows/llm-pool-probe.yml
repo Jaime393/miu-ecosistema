@@ -1,6 +1,10 @@
 name: LLM Pool Probe (disparar con keys desde relay)
 # Prueba las keys del pool expandido del nodo metabolico
 # Dispara el prober existente para las keys nuevas
+# Reparado 2026-12-02 (frente 10): anon de Canada vía secreto del repo
+# (antes: anon literal de Panteón, proyecto borrado -> 401 y 0 claves en silencio);
+# fallo visible si la lectura del pool falla o viene vacía;
+# rama javier con su pool de 4 claves; reporte a miu-gossip (Worker vivo).
 on:
   workflow_dispatch:
     inputs:
@@ -11,9 +15,9 @@ on:
     types: [probe-llm-pool]
 
 env:
-  SUPA: https://tpfiybpguuxskitszhmk.supabase.co
-  ANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwZml5YnBndXV4c2tpdHN6aG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NjgyNTAsImV4cCI6MjEwMzM0NDI1MH0.W4V8xdyfZj6I7bj1VsfM5gjY17ZHPi8jhIJgDRpUYH0
   SUPA_METABOLICO: https://fxmupxpwzzxnjcscpyuw.supabase.co
+  CANADA_ANON: ${{ secrets.CANADA_ANON }}
+  GOSSIP_URL: https://miu-gossip.jaimepvicente.workers.dev/gossip
 
 jobs:
   probe-pool:
@@ -28,11 +32,35 @@ jobs:
       - name: leer pool LLM desde relay_config del nodo metabolico
         id: pool
         run: |
-          # Lee todas las claves llm_* del nodo metabolico
-          POOL=$(curl -sf "$SUPA_METABOLICO/rest/v1/relay_config?clave=like.llm_*&select=clave,valor" \
-            -H "apikey: $ANON" -H "Authorization: Bearer $ANON" 2>/dev/null || echo '[]')
-          echo "Pool LLM metabolico: $(echo $POOL | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d),"claves")' 2>/dev/null)"
-          echo "pool=$POOL" >> $GITHUB_OUTPUT
+          # Fuente pedida (metabolico | javier | all); sin input (repository_dispatch) -> metabolico
+          SOURCE="${{ inputs.source }}"
+          [ -z "$SOURCE" ] && SOURCE="metabolico"
+          case "$SOURCE" in
+            javier) QUERY="clave=like.llm_*javier*" ;;
+            *)      QUERY="clave=like.llm_*" ;;
+          esac
+          # all = el conjunto completo llm_* (el pool javier ya vive dentro de llm_*)
+          echo "Fuente: $SOURCE ($QUERY)"
+          POOL=$(curl -sf --retry 3 --retry-delay 2 \
+            "$SUPA_METABOLICO/rest/v1/relay_config?$QUERY&select=clave,valor" \
+            -H "apikey: $CANADA_ANON" -H "Authorization: Bearer $CANADA_ANON")
+          N=$(echo "$POOL" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d))')
+          echo "Pool LLM $SOURCE: $N claves"
+          if [ "$N" -eq 0 ]; then
+            echo "::error::lectura del pool $SOURCE vacía (0 claves) — la consulta falló o el pool está vacío"
+            exit 1
+          fi
+          # El JSON de PostgREST viene multilínea: el formato plano
+          # echo "pool=$POOL" lo truncaría a la primera línea y el
+          # probe recibiría JSON roto -> 0 claves en silencio.
+          # Se pasa con delimitador heredoc, forma que GitHub exige
+          # para valores multilínea en GITHUB_OUTPUT.
+          {
+            echo "pool<<POOL_EOF"
+            echo "$POOL"
+            echo "POOL_EOF"
+          } >> $GITHUB_OUTPUT
+          echo "source=$SOURCE" >> $GITHUB_OUTPUT
 
       - name: probar cada key encontrada
         run: |
@@ -93,7 +121,7 @@ jobs:
 
           validas = sum(1 for r in results if r['valid'])
           out = {'ts': datetime.datetime.utcnow().isoformat()+'Z',
-                 'source': 'nodo_metabolico_relay_config',
+                 'source': os.environ.get('SOURCE', 'metabolico'),
                  'total': len(results), 'validas': validas, 'resultados': results}
 
           pathlib.Path('observabilidad').mkdir(exist_ok=True)
@@ -103,6 +131,7 @@ jobs:
           EOPY
         env:
           POOL_JSON: '${{ steps.pool.outputs.pool }}'
+          SOURCE: '${{ steps.pool.outputs.source }}'
 
       - name: commit + reportar
         if: always()
@@ -111,11 +140,13 @@ jobs:
           git config user.name 'MIU Key Prober'
           git pull --rebase origin main 2>/dev/null || true
           git add observabilidad/key_registry.json
-          git diff --staged --quiet || git commit -m "keys: pool metabolico $(date -u +%H:%MZ)"
+          git diff --staged --quiet || git commit -m "keys: pool ${SOURCE:-metabolico} $(date -u +%H:%MZ)"
           git push || true
-          # Reportar
+          # Reportar al gossip vivo (miu-gossip Worker, ingesta; los campos van dentro de payload)
           VALIDAS=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('validas',0))" 2>/dev/null || echo 0)
           TOTAL=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('total',0))" 2>/dev/null || echo 0)
-          curl -sf -X POST $SUPA/functions/v1/gossip-autonomo \
-            -H "Authorization: Bearer $ANON" -H 'Content-Type: application/json' \
-            -d "{\"origen\":\"gh-llm-pool-probe\",\"tipo\":\"llm_pool_verificado\",\"validas\":$VALIDAS,\"total\":$TOTAL}" || true
+          curl -sf -X POST "$GOSSIP_URL" \
+            -H 'Content-Type: application/json' \
+            -d "{\"origen\":\"gh-llm-pool-probe\",\"tipo\":\"llm_pool_verificado\",\"payload\":{\"validas\":$VALIDAS,\"total\":$TOTAL,\"source\":\"${SOURCE:-metabolico}\"}}" || true
+        env:
+          SOURCE: '${{ steps.pool.outputs.source }}'
