@@ -9,6 +9,10 @@ name: LLM Pool Probe (disparar con keys desde relay)
 # 429 -> veredicto rate_limit (no invalida); 401/403 solo invalida si se
 # repite en los 3 intentos; transporte/timeout -> sin_veredicto;
 # proveedor Anthropic (sk-ant-api) + prefijo AIza -> google_ai_studio.
+# Reparado 2026-12-02 (frente 26): veredicto por frente; 403 x3 ya no es
+# invalida_401 sino bloqueada_frente (el frente esta bloqueado, no la
+# clave); cada resultado, el registry y el gossip llevan frente
+# "actions-runner"; contador nuevo bloqueada_frente (7 contadores).
 on:
   workflow_dispatch:
     inputs:
@@ -102,14 +106,18 @@ jobs:
               # intento no es veredicto: el runner comparte IP y un 429 por
               # rate-limit caia antes en el mismo camino que un 401.
               #   200 en cualquier intento          -> viva
-              #   401/403 en los 3 intentos         -> invalida_401
+              #   401 en los 3 intentos             -> invalida_401 (unico que mata)
+              #   403 en los 3 intentos             -> bloqueada_frente (el frente
+              #     esta bloqueado, no la clave; NUNCA invalida por si sola)
               #   429 en los 3 intentos             -> rate_limit (no invalida)
-              #   resto (timeout, transporte, 5xx)  -> sin_veredicto (no invalida)
+              #   resto (mixto, timeout, transporte, 5xx) -> sin_veredicto (no invalida)
+              #   Cada resultado lleva frente: "actions-runner".
               prefix = key[:10]
               candidates = [p for p in PROVIDERS if key.startswith(p['prefix'])] or PROVIDERS
               codes = []
               saw_429 = False
               saw_401 = False
+              saw_403 = False
               for p in candidates:
                   url = p['url'].replace('{key}', key)
                   headers = {'Content-Type': 'application/json'}
@@ -125,7 +133,7 @@ jobs:
                               d = json.loads(r.read())
                               models = [m.get('id','') for m in (d.get('models') or d.get('data') or [])[:3]]
                               return {'prefix': prefix, 'provider': p['provider'], 'valid': True,
-                                      'veredicto': 'viva', 'models': models,
+                                      'veredicto': 'viva', 'frente': 'actions-runner', 'models': models,
                                       'latency_ms': int((time.time()-t0)*1000),
                                       'codes': codes + [200]}
                       except urllib.error.HTTPError as e:
@@ -137,16 +145,24 @@ jobs:
                   codes.extend(attempt_codes)
                   if attempt_codes and all(c == 429 for c in attempt_codes):
                       saw_429 = True
-                  elif attempt_codes and all(c in (401, 403) for c in attempt_codes):
+                  elif attempt_codes and all(c == 401 for c in attempt_codes):
                       saw_401 = True
-              if saw_429:
+                  elif attempt_codes and all(c == 403 for c in attempt_codes):
+                      saw_403 = True
+              # Un solo tipo de veredicto repetido en todos los proveedores
+              # probados decide; si dos proveedores discrepan (p. ej. uno
+              # 401 x3 y otro 403 x3) es mixto -> sin_veredicto: no se mata
+              # por evidencia ambigua. Solo el 401 x3 sin discrepancia mata.
+              if saw_429 and not saw_401 and not saw_403:
                   veredicto = 'rate_limit'
-              elif saw_401:
+              elif saw_401 and not saw_403 and not saw_429:
                   veredicto = 'invalida_401'
+              elif saw_403 and not saw_401 and not saw_429:
+                  veredicto = 'bloqueada_frente'
               else:
                   veredicto = 'sin_veredicto'
               return {'prefix': prefix, 'provider': None, 'valid': False,
-                      'veredicto': veredicto, 'codes': codes}
+                      'veredicto': veredicto, 'frente': 'actions-runner', 'codes': codes}
 
           results = []
           for entry in entries:
@@ -160,6 +176,7 @@ jobs:
 
           validas = sum(1 for r in results if r.get('veredicto') == 'viva')
           invalidas_401 = sum(1 for r in results if r.get('veredicto') == 'invalida_401')
+          bloqueada_frente = sum(1 for r in results if r.get('veredicto') == 'bloqueada_frente')
           rate_limit = sum(1 for r in results if r.get('veredicto') == 'rate_limit')
           sin_veredicto = sum(1 for r in results if r.get('veredicto') == 'sin_veredicto')
           # sin_proveedor: reservado para claves cuyo proveedor no implementa
@@ -167,8 +184,10 @@ jobs:
           sin_proveedor = sum(1 for r in results if r.get('veredicto') == 'sin_proveedor')
           out = {'ts': datetime.datetime.utcnow().isoformat()+'Z',
                  'source': os.environ.get('SOURCE', 'metabolico'),
+                 'frente': 'actions-runner',
                  'total': len(results), 'validas': validas,
-                 'invalidas_401': invalidas_401, 'rate_limit': rate_limit,
+                 'invalidas_401': invalidas_401, 'bloqueada_frente': bloqueada_frente,
+                 'rate_limit': rate_limit,
                  'sin_veredicto': sin_veredicto, 'sin_proveedor': sin_proveedor,
                  'resultados': results}
 
@@ -176,7 +195,8 @@ jobs:
           with open('observabilidad/key_registry.json', 'w') as f:
               json.dump(out, f, indent=2, ensure_ascii=False)
           print(f'Resultado: {validas}/{len(results)} validas, '
-                f'{invalidas_401} invalidas_401, {rate_limit} rate_limit, '
+                f'{invalidas_401} invalidas_401, {bloqueada_frente} bloqueada_frente, '
+                f'{rate_limit} rate_limit, '
                 f'{sin_veredicto} sin_veredicto, {sin_proveedor} sin_proveedor')
           EOPY
         env:
@@ -196,11 +216,12 @@ jobs:
           VALIDAS=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('validas',0))" 2>/dev/null || echo 0)
           TOTAL=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('total',0))" 2>/dev/null || echo 0)
           INVALIDAS=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('invalidas_401',0))" 2>/dev/null || echo 0)
+          BLOQUEADA=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('bloqueada_frente',0))" 2>/dev/null || echo 0)
           RATE_LIMIT=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('rate_limit',0))" 2>/dev/null || echo 0)
           SIN_VEREDICTO=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('sin_veredicto',0))" 2>/dev/null || echo 0)
           SIN_PROVEEDOR=$(python3 -c "import json; d=json.load(open('observabilidad/key_registry.json')); print(d.get('sin_proveedor',0))" 2>/dev/null || echo 0)
           curl -sf -X POST "$GOSSIP_URL" \
             -H 'Content-Type: application/json' \
-            -d "{\"origen\":\"gh-llm-pool-probe\",\"tipo\":\"llm_pool_verificado\",\"payload\":{\"validas\":$VALIDAS,\"total\":$TOTAL,\"invalidas_401\":$INVALIDAS,\"rate_limit\":$RATE_LIMIT,\"sin_veredicto\":$SIN_VEREDICTO,\"sin_proveedor\":$SIN_PROVEEDOR,\"source\":\"${SOURCE:-metabolico}\"}}" || true
+            -d "{\"origen\":\"gh-llm-pool-probe\",\"tipo\":\"llm_pool_verificado\",\"payload\":{\"validas\":$VALIDAS,\"total\":$TOTAL,\"invalidas_401\":$INVALIDAS,\"bloqueada_frente\":$BLOQUEADA,\"rate_limit\":$RATE_LIMIT,\"sin_veredicto\":$SIN_VEREDICTO,\"sin_proveedor\":$SIN_PROVEEDOR,\"frente\":\"actions-runner\",\"source\":\"${SOURCE:-metabolico}\"}}" || true
         env:
           SOURCE: '${{ steps.pool.outputs.source }}'
