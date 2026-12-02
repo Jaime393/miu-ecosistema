@@ -9,8 +9,9 @@ on:
     types: [miu-flow-id-check]
 
 env:
-  SUPA: https://tpfiybpguuxskitszhmk.supabase.co
-  ANON: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwZml5YnBndXV4c2tpdHN6aG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NjgyNTAsImV4cCI6MjEwMzM0NDI1MH0.W4V8xdyfZj6I7bj1VsfM5gjY17ZHPi8jhIJgDRpUYH0
+  SUPA_METABOLICO: https://fxmupxpwzzxnjcscpyuw.supabase.co
+  CANADA_ANON: ${{ secrets.CANADA_ANON }}
+  GOSSIP_URL: https://miu-gossip.jaimepvicente.workers.dev/gossip
 
 jobs:
   coverage:
@@ -26,16 +27,16 @@ jobs:
         id: cov
         run: |
           # Intentar via vista v_flow_id_coverage (requiere migracion aplicada)
-          COV=$(curl -sf "$SUPA/rest/v1/v_flow_id_coverage?select=*" \
-            -H "apikey: $ANON" -H "Authorization: Bearer $ANON" 2>/dev/null || echo '[]')
+          COV=$(curl -sf "$SUPA_METABOLICO/rest/v1/v_flow_id_coverage?select=*" \
+            -H "apikey: $CANADA_ANON" -H "Authorization: Bearer $CANADA_ANON" 2>/dev/null || echo '[]')
           echo "vista: $COV"
 
           # Fallback: calcular desde gossip_log directamente
           if [ "$COV" = "[]" ] || [ -z "$COV" ]; then
             echo "Vista no disponible aun, calculando desde gossip_log..."
             # Obtener muestra reciente (limit 200 para evitar timeout)
-            SAMPLE=$(curl -sf "$SUPA/rest/v1/gossip_log?select=id,payload,tipo,ts&order=ts.desc&limit=200" \
-              -H "apikey: $ANON" -H "Authorization: Bearer $ANON" 2>/dev/null || echo '[]')
+            SAMPLE=$(curl -sf "$SUPA_METABOLICO/rest/v1/gossip_log?select=id,payload,tipo,ts&order=ts.desc&limit=200" \
+              -H "apikey: $CANADA_ANON" -H "Authorization: Bearer $CANADA_ANON" 2>/dev/null || echo '[]')
             COV=$(echo "$SAMPLE" | python3 -c "import sys, json, datetime; events = json.load(sys.stdin); total = len(events); con_flow = sum(1 for e in events if e.get('payload') and (isinstance(e['payload'], dict) and e['payload'].get('flow_id') or (isinstance(e['payload'], str) and 'flow_id' in e['payload']))); eco = sum(1 for e in events if 'heartbeat' in (e.get('tipo') or '')); print(json.dumps([{'con_flow_id': con_flow, 'sin_flow_id': total - con_flow, 'total': total, 'cobertura_pct': round(con_flow/max(total,1)*100, 2), 'eco_ratio_pct': round(eco/max(total,1)*100, 2), 'fuente': 'gossip_log_sample', 'ts': datetime.datetime.utcnow().isoformat()+'Z'}]))" 2>/dev/null || echo '[{"error":"parse_failed"}]')
           fi
 
@@ -88,7 +89,7 @@ jobs:
                   "metricas_eficiencia_v1", "fertilidad_nodo_schema_v1", "flow_id_adopcion_v1"
               ],
               "heartbeat_v2_anomalia": "eco puro 44 eventos 1 payload unico — reducir frecuencia o variar payload",
-              "migracion_pendiente": "supabase/migrations/20261005_fingerprint_fertilidad.sql"
+              "migracion_aplicada": "2026-12-02 variante segura sin anti-eco (Canada, N18)"
           }
 
           pathlib.Path('observabilidad').mkdir(exist_ok=True)
@@ -114,8 +115,7 @@ jobs:
           OUT=$(cat observabilidad/flow_id_coverage.json 2>/dev/null || echo '{}')
           ESTADO=$(echo $OUT | python3 -c "import sys,json; print(json.load(sys.stdin).get('estado','?'))" 2>/dev/null)
           COB=$(echo $OUT | python3 -c "import sys,json; print(json.load(sys.stdin).get('cobertura_flow_id_pct',0))" 2>/dev/null)
-          curl -sf -X POST $SUPA/functions/v1/gossip-autonomo \
-            -H "Authorization: Bearer $ANON" \
+          curl -sf -X POST $GOSSIP_URL \
             -H 'Content-Type: application/json' \
-            -d "{\"origen\":\"gh-flow-id-monitor\",\"tipo\":\"metricas_eficiencia\",\"cobertura_flow_id_pct\":$COB,\"estado\":\"$ESTADO\"}" \
+            -d "{\"origen\":\"gh-flow-id-monitor\",\"tipo\":\"metricas_eficiencia\",\"payload\":{\"cobertura_flow_id_pct\":$COB,\"estado\":\"$ESTADO\"}}" \
             -w "\ngossip: %{http_code}" || true
