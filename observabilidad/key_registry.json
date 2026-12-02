@@ -1,0 +1,50 @@
+{
+  "ts": "2026-12-02T17:25:02.552084Z",
+  "source": "javier",
+  "total": 4,
+  "validas": 3,
+  "resultados": [
+    {
+      "prefix": "rqsty-sk-V",
+      "provider": "requesty",
+      "valid": true,
+      "models": [
+        "mistral/glm-5-4",
+        "zai/glm-5.4",
+        "sference/mammoth-1"
+      ],
+      "latency_ms": 728,
+      "clave": "llm_requesty_javier"
+    },
+    {
+      "prefix": "gsk_DtVkaP",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_javier19051997"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 151,
+      "clave": "llm_gemini_key_javier19051997"
+    },
+    {
+      "prefix": "sk-or-v1-b",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 1129,
+      "clave": "llm_openrouter_key_javier"
+    }
+  ]
+}
