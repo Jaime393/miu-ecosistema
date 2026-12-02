@@ -1,26 +1,71 @@
 {
-  "ts": "2026-12-02T17:25:02.552084Z",
-  "source": "javier",
-  "total": 4,
-  "validas": 3,
+  "ts": "2026-12-02T17:27:23.675155Z",
+  "source": "metabolico",
+  "total": 138,
+  "validas": 99,
   "resultados": [
     {
-      "prefix": "rqsty-sk-V",
-      "provider": "requesty",
+      "prefix": "sk-6a398d3",
+      "provider": "deepseek",
       "valid": true,
       "models": [
-        "mistral/glm-5-4",
-        "zai/glm-5.4",
-        "sference/mammoth-1"
+        "deepseek-flash",
+        "deepseek-v4-pro"
       ],
-      "latency_ms": 728,
-      "clave": "llm_requesty_javier"
+      "latency_ms": 408,
+      "clave": "llm_deepseek_key1"
     },
     {
-      "prefix": "gsk_DtVkaP",
+      "prefix": "sk-77bb650",
+      "provider": "deepseek",
+      "valid": true,
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 429,
+      "clave": "llm_deepseek_key2"
+    },
+    {
+      "prefix": "sk-344958c",
+      "provider": "deepseek",
+      "valid": true,
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 417,
+      "clave": "llm_deepseek_key3"
+    },
+    {
+      "prefix": "eaCRrTk8xz",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 56,
+      "clave": "llm_cohere_key2"
+    },
+    {
+      "prefix": "AIzaSyC9u2",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 40,
+      "clave": "llm_google_apikey"
+    },
+    {
+      "prefix": "AQ.Ab8RN6K",
       "provider": null,
       "valid": false,
-      "clave": "llm_groq_key_javier19051997"
+      "clave": "llm_gemini_key1"
     },
     {
       "prefix": "AQ.Ab8RN6I",
@@ -31,8 +76,1227 @@
         "",
         ""
       ],
-      "latency_ms": 151,
-      "clave": "llm_gemini_key_javier19051997"
+      "latency_ms": 86,
+      "clave": "llm_gemini_key2"
+    },
+    {
+      "prefix": "AQ.Ab8RN6L",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 88,
+      "clave": "llm_gemini_key3"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 268,
+      "clave": "llm_openrouter_key11"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 289,
+      "clave": "llm_openrouter_key12"
+    },
+    {
+      "prefix": "dzWxF3IDSx",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 24,
+      "clave": "llm_mistral_key1"
+    },
+    {
+      "prefix": "nqR5hos0Rg",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_mistral_key2"
+    },
+    {
+      "prefix": "gsk_xazMZI",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key2"
+    },
+    {
+      "prefix": "gsk_OdUNBb",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key3"
+    },
+    {
+      "prefix": "gsk_ZdktwI",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key4"
+    },
+    {
+      "prefix": "gsk_MjSk4P",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key5"
+    },
+    {
+      "prefix": "q95oxFC6P2",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 92,
+      "clave": "llm_cohere_key1"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_anthropic_key1"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_anthropic_key2"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_anthropic_key3"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_anthropic_key4"
+    },
+    {
+      "prefix": "sk-1ad6273",
+      "provider": "deepseek",
+      "valid": true,
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 410,
+      "clave": "llm_sk_deepcool1"
+    },
+    {
+      "prefix": "sk-ccbfb32",
+      "provider": "deepseek",
+      "valid": true,
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 339,
+      "clave": "llm_sk_deepcool2"
+    },
+    {
+      "prefix": "DCDUywMGkP",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 35,
+      "clave": "llm_sk_deepcool3"
+    },
+    {
+      "prefix": "groq5keys+",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 97,
+      "clave": "llm_proveedores_v2"
+    },
+    {
+      "prefix": "gsk_YmiSB3",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 611,
+      "clave": "llm_openrouter_key1"
+    },
+    {
+      "prefix": "sk-or-v1-6",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 505,
+      "clave": "llm_openrouter_key2"
+    },
+    {
+      "prefix": "sk-or-v1-d",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 334,
+      "clave": "llm_openrouter_key3"
+    },
+    {
+      "prefix": "sk-or-v1-9",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 1067,
+      "clave": "llm_openrouter_key4"
+    },
+    {
+      "prefix": "sk-or-v1-4",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 968,
+      "clave": "llm_openrouter_key5"
+    },
+    {
+      "prefix": "sk-or-v1-2",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 273,
+      "clave": "llm_openrouter_key6"
+    },
+    {
+      "prefix": "sk-or-v1-9",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 619,
+      "clave": "llm_openrouter_key7"
+    },
+    {
+      "prefix": "sk-or-v1-7",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 867,
+      "clave": "llm_openrouter_key8"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 524,
+      "clave": "llm_openrouter_key9"
+    },
+    {
+      "prefix": "sk-or-v1-f",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 286,
+      "clave": "llm_openrouter_key10"
+    },
+    {
+      "prefix": "AQ.Ab8RN6L",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 89,
+      "clave": "llm_google_aistudio"
+    },
+    {
+      "prefix": "nvapi-txRA",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_nvidia_key1"
+    },
+    {
+      "prefix": "nvapi-R8_x",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 56,
+      "clave": "llm_nvidia_key2"
+    },
+    {
+      "prefix": "rqsty-sk-7",
+      "provider": "requesty",
+      "valid": true,
+      "models": [
+        "mistral/glm-5-4",
+        "zai/glm-5.4",
+        "sference/mammoth-1"
+      ],
+      "latency_ms": 486,
+      "clave": "llm_requesty_cipher1"
+    },
+    {
+      "prefix": "rqsty-sk-V",
+      "provider": "requesty",
+      "valid": true,
+      "models": [
+        "mistral/glm-5-4",
+        "zai/glm-5.4",
+        "sference/mammoth-1"
+      ],
+      "latency_ms": 362,
+      "clave": "llm_requesty_javier"
+    },
+    {
+      "prefix": "sk-8d62975",
+      "provider": "deepseek",
+      "valid": true,
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 372,
+      "clave": "llm_sk_1"
+    },
+    {
+      "prefix": "sk-062b00a",
+      "provider": "deepseek",
+      "valid": true,
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 364,
+      "clave": "llm_sk_2"
+    },
+    {
+      "prefix": "sk-3c391a2",
+      "provider": "deepseek",
+      "valid": true,
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 342,
+      "clave": "llm_sk_3"
+    },
+    {
+      "prefix": "groq,openr",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 85,
+      "clave": "llm_proveedores_activos"
+    },
+    {
+      "prefix": "gsk_cyx2ul",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key9"
+    },
+    {
+      "prefix": "gsk_WcXJfT",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key14"
+    },
+    {
+      "prefix": "gsk_eephas",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key19"
+    },
+    {
+      "prefix": "gemma2-9b-",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 90,
+      "clave": "llm_rotator_activo"
+    },
+    {
+      "prefix": "{\"ts\": \"20",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 27,
+      "clave": "llm_exitos_registrados"
+    },
+    {
+      "prefix": "venice_qwe",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_fallback_activo"
+    },
+    {
+      "prefix": "cuota_diar",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 39,
+      "clave": "llm_401_causa"
+    },
+    {
+      "prefix": "gsk_FaMD6v",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key10"
+    },
+    {
+      "prefix": "gsk_b3lwop",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key15"
+    },
+    {
+      "prefix": "gsk_WURWT3",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key20"
+    },
+    {
+      "prefix": "{\"estado\":",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 106,
+      "clave": "llm_vercel_key17_estado"
+    },
+    {
+      "prefix": "gsk_m06uhB",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key12"
+    },
+    {
+      "prefix": "groq,openr",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 36,
+      "clave": "llm_pool_coord2"
+    },
+    {
+      "prefix": "{\"orden\": ",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 44,
+      "clave": "llm_cascade_dieguito"
+    },
+    {
+      "prefix": "gsk_R4H4lG",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key17"
+    },
+    {
+      "prefix": "{\"llm_groq",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 127,
+      "clave": "llm_groq_key_coord_origen"
+    },
+    {
+      "prefix": "gsk_HYwDuG",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_groq_no_email"
+    },
+    {
+      "prefix": "gsk_E6mhv5",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_franchescopalacios9"
+    },
+    {
+      "prefix": "gsk_CnRs1w",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_groq_no_email_2"
+    },
+    {
+      "prefix": "gsk_AdQtWF",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_jaimedanielmartinez75"
+    },
+    {
+      "prefix": "gsk_zTOfXf",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_dereckcito.vg16"
+    },
+    {
+      "prefix": "gsk_Xv1Ho3",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_1"
+    },
+    {
+      "prefix": "gsk_3GY7Sm",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_jhuarcaya938"
+    },
+    {
+      "prefix": "gsk_ely4hf",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_jaime.p.viccente"
+    },
+    {
+      "prefix": "gsk_swyeVU",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_tabletonephantom"
+    },
+    {
+      "prefix": "{\"ts\": \"20",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 32,
+      "clave": "llm_keys_vivas_oct19"
+    },
+    {
+      "prefix": "gsk_mVwv1W",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_dieguito.vg16"
+    },
+    {
+      "prefix": "gsk_DtVkaP",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_javier19051997"
+    },
+    {
+      "prefix": "gsk_kLHvUf",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_cipher19051997"
+    },
+    {
+      "prefix": "gsk_jqBHin",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key_franrussell81"
+    },
+    {
+      "prefix": "gsk_a1yEF5",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key7"
+    },
+    {
+      "prefix": "gsk_iMEc4g",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key11"
+    },
+    {
+      "prefix": "gsk_QrioQW",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key16"
+    },
+    {
+      "prefix": "gsk_YSM75g",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key21"
+    },
+    {
+      "prefix": "vcp_4lb8dd",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 109,
+      "clave": "llm_vercel_key2"
+    },
+    {
+      "prefix": "vcp_8npN65",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 24,
+      "clave": "llm_vercel_key3"
+    },
+    {
+      "prefix": "vcp_78tJav",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 104,
+      "clave": "llm_vercel_key4"
+    },
+    {
+      "prefix": "gsk_vyL9yp",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key8"
+    },
+    {
+      "prefix": "gsk_CyrixY",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key13"
+    },
+    {
+      "prefix": "gsk_1LU7GV",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key18"
+    },
+    {
+      "prefix": "vcp_0Ju9qC",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_vercel_key5"
+    },
+    {
+      "prefix": "vcp_8g5vwb",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_vercel_key6"
+    },
+    {
+      "prefix": "vcp_4cPzfv",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 106,
+      "clave": "llm_vercel_key7"
+    },
+    {
+      "prefix": "vcp_6U9u9U",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_vercel_key8"
+    },
+    {
+      "prefix": "vcp_2ftuTy",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 25,
+      "clave": "llm_vercel_key9"
+    },
+    {
+      "prefix": "vcp_1bAIOg",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 91,
+      "clave": "llm_vercel_key10"
+    },
+    {
+      "prefix": "vcp_3qqyVa",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 30,
+      "clave": "llm_vercel_key11"
+    },
+    {
+      "prefix": "vcp_4MzGQu",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 25,
+      "clave": "llm_vercel_key12"
+    },
+    {
+      "prefix": "vcp_5KJcNX",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 25,
+      "clave": "llm_vercel_key13"
+    },
+    {
+      "prefix": "vcp_1UL8kq",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_vercel_key14"
+    },
+    {
+      "prefix": "vcp_5Ua3Io",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 31,
+      "clave": "llm_vercel_key15"
+    },
+    {
+      "prefix": "vcp_1BKp7O",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 93,
+      "clave": "llm_vercel_key16"
+    },
+    {
+      "prefix": "vcp_1NgbxG",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_vercel_key17"
+    },
+    {
+      "prefix": "vcp_2UroMG",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 42,
+      "clave": "llm_vercel_key18"
+    },
+    {
+      "prefix": "vcp_3Rs7Sj",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 32,
+      "clave": "llm_vercel_key19"
+    },
+    {
+      "prefix": "vcp_097RdF",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 30,
+      "clave": "llm_vercel_key1"
+    },
+    {
+      "prefix": "vcp_1QuaMG",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 26,
+      "clave": "llm_vercel_key20"
+    },
+    {
+      "prefix": "vcp_8ayJ4y",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 90,
+      "clave": "llm_vercel_key21"
+    },
+    {
+      "prefix": "vcp_4M5VEX",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 27,
+      "clave": "llm_vercel_key22"
+    },
+    {
+      "prefix": "vcp_7jwNdd",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 25,
+      "clave": "llm_vercel_key23"
+    },
+    {
+      "prefix": "gsk_w8cW7A",
+      "provider": null,
+      "valid": false,
+      "clave": "llm_groq_key22"
+    },
+    {
+      "prefix": "sk-or-v1-e",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 309,
+      "clave": "llm_openrouter_key13"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 821,
+      "clave": "llm_openrouter_key_cipher19051997"
+    },
+    {
+      "prefix": "sk-or-v1-7",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 561,
+      "clave": "llm_openrouter_key_jaime_p_viccente"
+    },
+    {
+      "prefix": "sk-or-v1-e",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 548,
+      "clave": "llm_openrouter_key_jhuarcaya938"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 85,
+      "clave": "llm_gemini_key_dieguito"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 91,
+      "clave": "llm_gemini_key_jaimepvicente"
+    },
+    {
+      "prefix": "sk-or-v1-6",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 606,
+      "clave": "llm_openrouter_key14"
+    },
+    {
+      "prefix": "vcp_1moJSl",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 37,
+      "clave": "llm_vercel_key24"
+    },
+    {
+      "prefix": "vcp_8Lsnqo",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 29,
+      "clave": "llm_vercel_key25"
+    },
+    {
+      "prefix": "vcp_2lJGZt",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 30,
+      "clave": "llm_vercel_key26"
+    },
+    {
+      "prefix": "rqsty-sk-3",
+      "provider": "requesty",
+      "valid": true,
+      "models": [
+        "mistral/glm-5-4",
+        "zai/glm-5.4",
+        "sference/mammoth-1"
+      ],
+      "latency_ms": 422,
+      "clave": "llm_requesty_key_2"
+    },
+    {
+      "prefix": "sk-or-v1-5",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 1086,
+      "clave": "llm_openrouter_key15"
+    },
+    {
+      "prefix": "sk-or-v1-6",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 1008,
+      "clave": "llm_openrouter_key_franchesco"
+    },
+    {
+      "prefix": "AQ.Ab8RN6J",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 101,
+      "clave": "llm_gemini_key_cipher19051997"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 108,
+      "clave": "llm_gemini_key_jaimedanielmartinez75"
+    },
+    {
+      "prefix": "AQ.Ab8RN6L",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 86,
+      "clave": "llm_gemini_key_tabletonephantom"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 491,
+      "clave": "llm_openrouter_key16"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 653,
+      "clave": "llm_openrouter_key_franrussell81"
+    },
+    {
+      "prefix": "AQ.Ab8RN6J",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 96,
+      "clave": "llm_gemini_key_dereckcito"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 137,
+      "clave": "llm_gemini_key_jaimepviccente"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 90,
+      "clave": "llm_gemini_key4"
+    },
+    {
+      "prefix": "sk-or-v1-d",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 486,
+      "clave": "llm_openrouter_key_dereckcito"
     },
     {
       "prefix": "sk-or-v1-b",
@@ -43,8 +1307,116 @@
         "amazon/ergo-1.0",
         "scaledown/toolcall:free"
       ],
-      "latency_ms": 1129,
+      "latency_ms": 653,
+      "clave": "llm_openrouter_key_jaimedaniel"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 86,
+      "clave": "llm_gemini_key_franchescopalacios9"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 92,
+      "clave": "llm_gemini_key_javier19051997"
+    },
+    {
+      "prefix": "sk-or-v1-f",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 581,
+      "clave": "llm_openrouter_key_dieguito"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 264,
+      "clave": "llm_openrouter_key_jaimepvicente"
+    },
+    {
+      "prefix": "sk-or-v1-f",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 1001,
+      "clave": "llm_openrouter_key_tabletonephantom"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 99,
+      "clave": "llm_gemini_key_franrussell81"
+    },
+    {
+      "prefix": "AQ.Ab8RN6J",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 99,
+      "clave": "llm_gemini_key_jhuarcaya938"
+    },
+    {
+      "prefix": "sk-or-v1-b",
+      "provider": "openrouter",
+      "valid": true,
+      "models": [
+        "z-ai/glm-5.4",
+        "amazon/ergo-1.0",
+        "scaledown/toolcall:free"
+      ],
+      "latency_ms": 506,
       "clave": "llm_openrouter_key_javier"
+    },
+    {
+      "prefix": "GEM1/gemin",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 51,
+      "clave": "llm_rotator_last_prov"
     }
   ]
 }
