@@ -13,7 +13,7 @@
  * `intentos_desafio`, sesiones con clave (sitio, sustrato) y sustrato
  * por variable de entorno SUSTRATO (rotación §4). Cableado aplicado
  * por generar_worker_sustrato_20261201.py (modo main).
- * Versión 2.4-extension (2026-12-01): sub-motor `extension` en
+ * Versión 2.4.1-contador (2026-12-02): sincronizarIntentos + tope 6→8. Antes 2.4-extension (2026-12-01): sub-motor `extension` en
  * GH_SUBMOTORES (vía A del motor-extensión, paso 4); /salud responde
  * `2.4-extension`. La extensión NO corre en el Worker: vive en el
  * runner (github-actions/extension, resultado `github-actions/
@@ -111,7 +111,15 @@ const MOTORES_MULTIMOTOR = ['cloudflare', 'github-actions'];
 // (resultados_navegador.motor no admite 'extension': CHECK), así que la
 // clave aquí es `github-actions/extension`, NO `extension/...`.
 const GH_SUBMOTORES = ['chromium', 'firefox', 'chromium-headed', 'firefox-headed', 'extension'];
-const MAX_INTENTOS_MULTIMOTOR = 6;
+// Tope en UNIDADES DE FILA de intentos_desafio (no de tomas): una toma del
+// runner escribe hasta 5 filas (un sub-motor por fila) y una del Worker
+// escribe 1. El total de combinaciones es 3 sustratos cloudflare + 5
+// sub-motores github-actions = 8. Con 6, una tarea con 2 tomas cloudflare
+// + 4 filas github-actions (6 filas, 3 tomas) ya cerraba el grifo antes
+// de probar el 5.º sub-motor (causa de la discrepancia intentos=3/filas=6
+// en 4c2cea2d y 5a30fd79; la sincronización de abajo mantiene el contador
+// en filas para que el tope se compare en la misma unidad).
+const MAX_INTENTOS_MULTIMOTOR = 8;
 
 function esMultimotor(tarea: Tarea): boolean {
   return (tarea.origen ?? '').startsWith('multimotor');
@@ -328,6 +336,43 @@ async function registrarIntento(
     await sb(env, 'intentos_desafio', { method: 'POST', body: JSON.stringify(fila) });
   } catch {
     // El registro no debe tumbar el resultado principal.
+  }
+}
+
+// Corrección del contador (frente 4, 2026-12-01): `tareas_navegador.
+// intentos` se incrementaba UNA vez por toma (tomarTareaPendiente,
+// POST /tarea), pero una toma del runner escribe UNA FILA POR SUB-MOTOR
+// en intentos_desafio (hasta 5) y una del Worker escribe 1. El contador
+// contaba tomas y la tabla contaba sub-intentos: 3 tomas = 6 filas en
+// 4c2cea2d/5a30fd79. La sincronización pone el contador en filas, que es
+// la unidad del tope MAX_INTENTOS_MULTIMOTOR. Solo multi-motor: las
+// tareas normales no tienen filas en intentos_desafio y su contador
+// sigue siendo de tomas. Nunca fatal: un fallo aquí no tumba el resultado.
+async function contarIntentosTarea(env: Env, tareaId: string): Promise<number | null> {
+  try {
+    const r = await sb(env, `intentos_desafio?tarea_id=eq.${tareaId}&select=id&limit=100`);
+    if (!r.ok) return null;
+    const rows = (await r.json()) as unknown[];
+    return rows.length;
+  } catch {
+    return null;
+  }
+}
+
+async function sincronizarIntentos(env: Env, tarea: Tarea): Promise<void> {
+  try {
+    // Sin atajo por igualdad: `tarea.intentos` es el valor previo a la
+    // toma (+1 ya aplicado en base), así que comparar contra él dejaría
+    // sin corregir justo la toma que no escribió fila (429, fallo antes
+    // de detectar). Se escribe siempre el conteo real de filas.
+    const n = await contarIntentosTarea(env, tarea.id);
+    if (n === null) return;
+    await sb(env, `tareas_navegador?id=eq.${tarea.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ intentos: n }),
+    });
+  } catch {
+    // La sincronización no debe tumbar el resultado principal.
   }
 }
 
@@ -726,6 +771,7 @@ async function procesarTarea(env: Env, tarea: Tarea): Promise<void> {
   if (multimotor && datos.desafio) {
     await registrarIntento(env, tarea, resultadoId, datos.desafio as Record<string, unknown>, inicioIntentoMs);
   }
+  if (multimotor) await sincronizarIntentos(env, tarea);
   await actualizarTarea(env, tarea, estadoFinal, resultadoId);
   await escribirGossip(env, tarea, resumen, fid);
 }
@@ -755,7 +801,7 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/salud') {
       return new Response(
-        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.4-extension', sustrato: sustratoDe(env), motores: MOTORES_MULTIMOTOR }),
+        JSON.stringify({ ok: true, nodo: 'miu-navegador', motor: 'cloudflare', version: '2.4.1-contador', sustrato: sustratoDe(env), motores: MOTORES_MULTIMOTOR }),
         { headers: { 'Content-Type': 'application/json' } },
       );
     }

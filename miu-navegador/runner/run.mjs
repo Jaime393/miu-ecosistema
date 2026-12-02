@@ -190,7 +190,7 @@ async function buscarServiceWorkerExtension(context, esperaMs = 15000) {
   }
   return null;
 }
-const MAX_INTENTOS_MULTIMOTOR = 6;
+const MAX_INTENTOS_MULTIMOTOR = 8; // filas de intentos_desafio: 3 sustratos cloudflare + 5 sub-motores github-actions (ver Worker)
 
 // Escalón de patrones (v2.3): el sustrato del runner es el pool compartido
 // de GitHub Actions; los perfiles disponibles incluyen conducta (el runner
@@ -359,6 +359,41 @@ async function registrarIntento(tarea, resultadoId, desafio, registro) {
     await sb('intentos_desafio', { method: 'POST', body: JSON.stringify(fila) });
   } catch {
     // El registro no debe tumbar el resultado principal.
+  }
+}
+
+// Corrección del contador (frente 4, 2026-12-01): `tareas_navegador.
+// intentos` se incrementaba UNA vez por toma (tomarTarea), pero una toma
+// del runner escribe UNA FILA POR SUB-MOTOR en intentos_desafio (hasta 5)
+// y una del Worker escribe 1. El contador contaba tomas y la tabla
+// contaba sub-intentos: 3 tomas = 6 filas en 4c2cea2d/5a30fd79. La
+// sincronización pone el contador en filas, que es la unidad del tope
+// MAX_INTENTOS_MULTIMOTOR. Solo multi-motor. Nunca fatal.
+async function contarIntentosTarea(tareaId) {
+  try {
+    const r = await sb(`intentos_desafio?tarea_id=eq.${tareaId}&select=id&limit=100`);
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows.length;
+  } catch {
+    return null;
+  }
+}
+
+async function sincronizarIntentos(tarea) {
+  try {
+    // Sin atajo por igualdad: `tarea.intentos` es el valor previo a la
+    // toma (+1 ya aplicado en base); comparar contra él dejaría sin
+    // corregir justo la toma que no escribió fila. Se escribe siempre
+    // el conteo real de filas.
+    const n = await contarIntentosTarea(tarea.id);
+    if (n === null) return;
+    await sb(`tareas_navegador?id=eq.${tarea.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ intentos: n }),
+    });
+  } catch {
+    // La sincronización no debe tumbar el resultado principal.
   }
 }
 
@@ -1114,6 +1149,7 @@ async function main() {
         ultimoResumen += '; ningun motor lo supero';
       }
     }
+    await sincronizarIntentos(tarea);
     await actualizarTarea(tarea, estadoFinal, ultimoResultadoId);
     await escribirGossip(tarea, ultimoResumen, fid);
     console.log(`Resultado: ${ultimoResumen} (estado: ${estadoFinal})`);
