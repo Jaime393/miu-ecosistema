@@ -1,10 +1,11 @@
 {
-  "ts": "2026-12-02T01:34:01.239042Z",
-  "cobertura_flow_id_pct": 0.0,
-  "eco_ratio_pct": 0.0,
-  "total_eventos_muestra": 0,
+  "ts": "2026-12-02T17:30:46.555814Z",
+  "cobertura_flow_id_pct": 19.9,
+  "eco_ratio_pct": 12.57,
+  "total_eventos_muestra": 191,
   "alertas": [
-    "CRITICO: cobertura flow_id 0.0% < 30%"
+    "CRITICO: cobertura flow_id 19.9% < 30%",
+    "ALERTA: eco_ratio 12.57% > 5%"
   ],
   "estado": "critico",
   "nodos_prioritarios_adopcion": [
@@ -26,5 +27,5 @@
     "flow_id_adopcion_v1"
   ],
   "heartbeat_v2_anomalia": "eco puro 44 eventos 1 payload unico — reducir frecuencia o variar payload",
-  "migracion_pendiente": "supabase/migrations/20261005_fingerprint_fertilidad.sql"
+  "migracion_aplicada": "2026-12-02 variante segura sin anti-eco (Canada, N18)"
 }
