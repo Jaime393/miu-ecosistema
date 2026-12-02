@@ -8,7 +8,7 @@ env:
   P: https://tpfiybpguuxskitszhmk.supabase.co/functions/v1
 # 2026-12-01 cruce workflows: Panteon borrado 2026-11-28; destinos vivos verificados por GET/POST
   CANADA_EF: https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1
-  A: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwZml5YnBndXV4c2tpdHN6aG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NjgyNTAsImV4cCI6MjEwMzM0NDI1MH0.W4V8xdyfZj6I7bj1VsfM5gjY17ZHPi8jhIJgDRpUYH0
+  A: <ANON_PANTEON>
 
 jobs:
   write-state:
@@ -72,6 +72,7 @@ jobs:
         run: |
           git config user.email 'actions@github.com'
           git config user.name 'MIU State Writer'
+          git pull --rebase origin main 2>/dev/null || true
           git add observabilidad/estado_vivo.json
           git diff --staged --quiet || git commit -m "state: auto V270 $(date -u +%Y-%m-%dT%H:%M)Z run ${{ github.run_number }}"
-          git push
+          git push || true
