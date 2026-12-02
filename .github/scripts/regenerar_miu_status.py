@@ -173,11 +173,15 @@ h3{font-size:15px;margin:0 0 6px}
 
 # Pendientes vigentes (se actualizan a mano cuando el pipeline se mantiene).
 GRIETAS = [
-    ("puente-d1", "Redespliegue en curso: D1_DB apuntaba a una base que no existe; pasa a miu-log."),
-    ("HF sin flujo vivo", "pg_net no llega a Hugging Face (CloudFront bloquea). Los marcadores HF son foto del 2026-12-01, no flujo."),
-    ("Navegador", "Groq/Gemini/OpenRouter por cuenta, cipher, dueño de Jaime363, CHK-249: bloqueado en ambos lados."),
-    ("Enclover", "Falta el nombre exacto del servicio para cerrar la búsqueda."),
-    ("Limpieza de espejos", "Los refs acumulan marcadores viejos; la poda de 2 h solo limpia Canadá."),
+    ("puente-d1", "Puente-d1 v2 vive (D1_DB pasa a miu-log); falta su palabra para marcar el registro como activo (2026-12-02)."),
+    ("HF sin flujo vivo", "pg_net no llega a Hugging Face (CloudFront bloquea). Marcadores HF foto del 2026-12-01; tokens propios 0/11, solo por panel (2026-12-02)."),
+    ("Navegador", "Navegador en 4 sustratos (2.4.1-contador; javier 2026-12-02); Turnstile 600010 en todos. CHK-249 hallado: Untitled2.ipynb en Drive de jaimedaniel (2026-12-01)."),
+    ("Límite de 100", "Cuenta jp a 100/100 Workers: inventario completo y 4 routers listos (97/97 verificados, 2026-12-02); falta su palabra: borrar el duplicado v21, fusionar, o pagar $5/mes."),
+    ("corazon_url", "corazon_url apunta al Panteón muerto; ningún lector vivo en la base; falta decidir: re-apuntar a metabolismo/estado o deprecar (2026-12-02)."),
+    ("Tokens por panel", "HF propio 0/11, Vercel 2 (dereckcito, jhuarcaya938) y relays GAS (cipher, jp): solo por panel o con su mano (2026-12-02)."),
+    ("Sesiones Supabase", "5 sesiones sembradas sin evaluar: CAPTCHA antes de renderizar; sin egreso no-datacenter (2026-12-01)."),
+    ("Limpieza de espejos", "Poda grande hecha 2026-12-01 (74/74); la limpieza de 2 h sigue limpiando solo Canadá."),
+    ("Workflows", "Workflows E6/E7/E9–E14/E16–E21 sin tocar: la App no puede subir permisos; la edición es por web con la sesión Jaime393 (2026-12-01)."),
 ]
 
 
