@@ -15,6 +15,18 @@ antes de desplegar v3; v3 la re-verificará sola en su vuelta. El
 resolvedor `fn_clave_viva` (Canada) usa estos veredictos para devolver
 siempre un valor vivo: ver `key17_muerte_reemplazo_20261201.md`.
 
+**v3.1 (2026-12-02, gossip atascado):** los veredictos se escriben en
+upsert por lotes (agrupados por estado: vivo/muerto/sin_veredicto, 3 POST
+como máximo) en vez de un POST por nombre. Las tandas Vercel con muchos
+espejos (34 nombres en 12 unidades) llegaban a 4 lecturas + 12 pruebas +
+34 escrituras = 50 subrequests, el tope del plan free: el gossip (n.º 51)
+y el cursor (n.º 52) fallaban siempre y el cursor quedó atascado en
+156/187 desde las 06:30 UTC del 2026-12-02 (key17 re-probada en cada
+tanda, `fallos_consecutivos` inflado a 19). Con el upsert la tanda queda
+en ~21 subrequests y el cursor avanza solo, sin reset manual. (El primer
+intento, un solo array mezclado, tropezó con PGRST102: PostgREST exige
+claves uniformes en bulk insert.)
+
 - **Fuente:** `relay_config` de Coord (groq_pool, Gemini, OpenRouter,
   Requesty, Nvidia, DeepSeek, cfut_ en sobres + pool, cfk_ en pool +
   mapas de correo, PATs Supabase) y Canada (mismos patrones LLM,
