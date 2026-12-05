@@ -1,15 +1,732 @@
 {
-  "ts": "2026-12-05T17:53:40.875103Z",
-  "source": "javier",
+  "ts": "2026-12-05T18:10:12.113992Z",
+  "source": "metabolico",
   "frente": "actions-runner",
-  "total": 8,
-  "validas": 7,
-  "invalidas_401": 0,
-  "bloqueada_frente": 1,
+  "total": 198,
+  "validas": 160,
+  "invalidas_401": 1,
+  "bloqueada_frente": 36,
   "rate_limit": 0,
-  "sin_veredicto": 0,
+  "sin_veredicto": 1,
   "sin_proveedor": 0,
   "resultados": [
+    {
+      "prefix": "sk-6a398d3",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 390,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key1"
+    },
+    {
+      "prefix": "sk-77bb650",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 324,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key2"
+    },
+    {
+      "prefix": "sk-344958c",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 308,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key3"
+    },
+    {
+      "prefix": "eaCRrTk8xz",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 136,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_cohere_key2"
+    },
+    {
+      "prefix": "AIzaSyC9u2",
+      "provider": null,
+      "valid": false,
+      "veredicto": "sin_veredicto",
+      "frente": "actions-runner",
+      "codes": [
+        400,
+        400,
+        400
+      ],
+      "clave": "llm_google_apikey"
+    },
+    {
+      "prefix": "AQ.Ab8RN6K",
+      "provider": null,
+      "valid": false,
+      "veredicto": "invalida_401",
+      "frente": "actions-runner",
+      "codes": [
+        401,
+        401,
+        401
+      ],
+      "clave": "llm_gemini_key1"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 130,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key2"
+    },
+    {
+      "prefix": "AQ.Ab8RN6L",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 105,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key3"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 481,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key11"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 458,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key12"
+    },
+    {
+      "prefix": "dzWxF3IDSx",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 115,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_mistral_key1"
+    },
+    {
+      "prefix": "nqR5hos0Rg",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 127,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_mistral_key2"
+    },
+    {
+      "prefix": "gsk_xazMZI",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key2"
+    },
+    {
+      "prefix": "gsk_OdUNBb",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key3"
+    },
+    {
+      "prefix": "gsk_ZdktwI",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key4"
+    },
+    {
+      "prefix": "gsk_MjSk4P",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key5"
+    },
+    {
+      "prefix": "q95oxFC6P2",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 119,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_cohere_key1"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 172,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key1"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 150,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key2"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 149,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key3"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 153,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key4"
+    },
+    {
+      "prefix": "nvapi-rYR3",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 171,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key_jaimepvicente"
+    },
+    {
+      "prefix": "sk-1ad6273",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 388,
+      "codes": [
+        200
+      ],
+      "clave": "llm_sk_deepcool1"
+    },
+    {
+      "prefix": "sk-ccbfb32",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 335,
+      "codes": [
+        200
+      ],
+      "clave": "llm_sk_deepcool2"
+    },
+    {
+      "prefix": "DCDUywMGkP",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 140,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_sk_deepcool3"
+    },
+    {
+      "prefix": "groq5keys+",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 131,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_proveedores_v2"
+    },
+    {
+      "prefix": "nvapi-OlVp",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 122,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key_franrussell81"
+    },
+    {
+      "prefix": "gsk_YmiSB3",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 610,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key1"
+    },
+    {
+      "prefix": "sk-or-v1-6",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 620,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key2"
+    },
+    {
+      "prefix": "sk-or-v1-d",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 605,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key3"
+    },
+    {
+      "prefix": "sk-or-v1-9",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 620,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key4"
+    },
+    {
+      "prefix": "sk-or-v1-4",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 669,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key5"
+    },
+    {
+      "prefix": "sk-or-v1-2",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 389,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key6"
+    },
+    {
+      "prefix": "sk-or-v1-9",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 468,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key7"
+    },
+    {
+      "prefix": "sk-or-v1-7",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 326,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key8"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 350,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key9"
+    },
+    {
+      "prefix": "sk-or-v1-f",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 432,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key10"
+    },
+    {
+      "prefix": "AQ.Ab8RN6L",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 122,
+      "codes": [
+        200
+      ],
+      "clave": "llm_google_aistudio"
+    },
+    {
+      "prefix": "nvapi-txRA",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 128,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key1"
+    },
+    {
+      "prefix": "nvapi-R8_x",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 127,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key2"
+    },
+    {
+      "prefix": "rqsty-sk-7",
+      "provider": "requesty",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "doubleword/ergo-1.0:flex",
+        "doubleword/ergo-1.0",
+        "tensorx/qwen4-35b-a3b"
+      ],
+      "latency_ms": 828,
+      "codes": [
+        200
+      ],
+      "clave": "llm_requesty_cipher1"
+    },
     {
       "prefix": "rqsty-sk-V",
       "provider": "requesty",
@@ -21,11 +738,634 @@
         "doubleword/ergo-1.0",
         "tensorx/qwen4-35b-a3b"
       ],
-      "latency_ms": 1000,
+      "latency_ms": 746,
       "codes": [
         200
       ],
       "clave": "llm_requesty_javier"
+    },
+    {
+      "prefix": "sk-8d62975",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 314,
+      "codes": [
+        200
+      ],
+      "clave": "llm_sk_1"
+    },
+    {
+      "prefix": "sk-062b00a",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 330,
+      "codes": [
+        200
+      ],
+      "clave": "llm_sk_2"
+    },
+    {
+      "prefix": "sk-3c391a2",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 303,
+      "codes": [
+        200
+      ],
+      "clave": "llm_sk_3"
+    },
+    {
+      "prefix": "groq,openr",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 134,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_proveedores_activos"
+    },
+    {
+      "prefix": "gsk_EztPgb",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_pplx9"
+    },
+    {
+      "prefix": "sk-27ad1bf",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 346,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx11"
+    },
+    {
+      "prefix": "gsk_cyx2ul",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key9"
+    },
+    {
+      "prefix": "gsk_WcXJfT",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key14"
+    },
+    {
+      "prefix": "gsk_eephas",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key19"
+    },
+    {
+      "prefix": "gemma2-9b-",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 130,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_rotator_activo"
+    },
+    {
+      "prefix": "{\"ts\": \"20",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 123,
+      "codes": [
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        200
+      ],
+      "clave": "llm_exitos_registrados"
+    },
+    {
+      "prefix": "venice_qwe",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 122,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_fallback_activo"
+    },
+    {
+      "prefix": "cuota_diar",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 120,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_401_causa"
+    },
+    {
+      "prefix": "gsk_FaMD6v",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key10"
+    },
+    {
+      "prefix": "gsk_b3lwop",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key15"
+    },
+    {
+      "prefix": "gsk_WURWT3",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key20"
+    },
+    {
+      "prefix": "{\"estado\":",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 139,
+      "codes": [
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        200
+      ],
+      "clave": "llm_vercel_key17_estado"
+    },
+    {
+      "prefix": "sk-a4778d4",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 333,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_franrussell81"
+    },
+    {
+      "prefix": "gsk_m06uhB",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key12"
+    },
+    {
+      "prefix": "sk-faa0b3e",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 348,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_jhuarcaya938"
+    },
+    {
+      "prefix": "groq,openr",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 133,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_pool_coord2"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 254,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key_pplx5"
+    },
+    {
+      "prefix": "sk-184a0fa",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 322,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx4"
+    },
+    {
+      "prefix": "{\"orden\": ",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 162,
+      "codes": [
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        200
+      ],
+      "clave": "llm_cascade_dieguito"
+    },
+    {
+      "prefix": "gsk_R4H4lG",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key17"
+    },
+    {
+      "prefix": "nvapi-VyWi",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 121,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key_jaime_p_viccente"
+    },
+    {
+      "prefix": "{\"llm_groq",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 133,
+      "codes": [
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        200
+      ],
+      "clave": "llm_groq_key_coord_origen"
+    },
+    {
+      "prefix": "gsk_HYwDuG",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_groq_no_email"
+    },
+    {
+      "prefix": "gsk_E6mhv5",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_franchescopalacios9"
+    },
+    {
+      "prefix": "gsk_CnRs1w",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_groq_no_email_2"
+    },
+    {
+      "prefix": "gsk_AdQtWF",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_jaimedanielmartinez75"
+    },
+    {
+      "prefix": "gsk_zTOfXf",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_dereckcito.vg16"
+    },
+    {
+      "prefix": "gsk_Xv1Ho3",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_1"
+    },
+    {
+      "prefix": "gsk_3GY7Sm",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_jhuarcaya938"
+    },
+    {
+      "prefix": "gsk_ely4hf",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_jaime.p.viccente"
+    },
+    {
+      "prefix": "gsk_swyeVU",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_tabletonephantom"
+    },
+    {
+      "prefix": "{\"ts\": \"20",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 161,
+      "codes": [
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        "err",
+        200
+      ],
+      "clave": "llm_keys_vivas_oct19"
+    },
+    {
+      "prefix": "gsk_mVwv1W",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_dieguito.vg16"
     },
     {
       "prefix": "gsk_DtVkaP",
@@ -41,6 +1381,51 @@
       "clave": "llm_groq_key_javier19051997"
     },
     {
+      "prefix": "gsk_kLHvUf",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_cipher19051997"
+    },
+    {
+      "prefix": "sk-e2ac6b9",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 343,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx2"
+    },
+    {
+      "prefix": "sk-1c03262",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 324,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx5"
+    },
+    {
       "prefix": "cfut_fbuSm",
       "provider": "nvidia_nim",
       "valid": true,
@@ -51,7 +1436,7 @@
         "fastino/gliner2-pii",
         "google/gemma-3-12b-it"
       ],
-      "latency_ms": 78,
+      "latency_ms": 157,
       "codes": [
         400,
         400,
@@ -64,6 +1449,736 @@
       "clave": "llm_keys_oct05.javier19051997.cloudflare.cfut[2]"
     },
     {
+      "prefix": "gsk_jqBHin",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_franrussell81"
+    },
+    {
+      "prefix": "gsk_a1yEF5",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key7"
+    },
+    {
+      "prefix": "gsk_iMEc4g",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key11"
+    },
+    {
+      "prefix": "gsk_QrioQW",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key16"
+    },
+    {
+      "prefix": "gsk_YSM75g",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key21"
+    },
+    {
+      "prefix": "vcp_4lb8dd",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 152,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key2"
+    },
+    {
+      "prefix": "vcp_8npN65",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 144,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key3"
+    },
+    {
+      "prefix": "vcp_78tJav",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 123,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key4"
+    },
+    {
+      "prefix": "gsk_vyL9yp",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key8"
+    },
+    {
+      "prefix": "gsk_CyrixY",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key13"
+    },
+    {
+      "prefix": "gsk_1LU7GV",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key18"
+    },
+    {
+      "prefix": "vcp_0Ju9qC",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 136,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key5"
+    },
+    {
+      "prefix": "vcp_8g5vwb",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 146,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key6"
+    },
+    {
+      "prefix": "vcp_4cPzfv",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 137,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key7"
+    },
+    {
+      "prefix": "vcp_6U9u9U",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 155,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key8"
+    },
+    {
+      "prefix": "vcp_2ftuTy",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 114,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key9"
+    },
+    {
+      "prefix": "vcp_1bAIOg",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 133,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key10"
+    },
+    {
+      "prefix": "vcp_3qqyVa",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 119,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key11"
+    },
+    {
+      "prefix": "vcp_4MzGQu",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 120,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key12"
+    },
+    {
+      "prefix": "vcp_5KJcNX",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 134,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key13"
+    },
+    {
+      "prefix": "vcp_1UL8kq",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 119,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key14"
+    },
+    {
+      "prefix": "vcp_5Ua3Io",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 124,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key15"
+    },
+    {
+      "prefix": "vcp_1BKp7O",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 150,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key16"
+    },
+    {
+      "prefix": "sk-6d85426",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 324,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_jaimedanielmartinez75"
+    },
+    {
+      "prefix": "vcp_1NgbxG",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 115,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key17"
+    },
+    {
+      "prefix": "vcp_2UroMG",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 168,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key18"
+    },
+    {
+      "prefix": "vcp_3Rs7Sj",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 116,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key19"
+    },
+    {
+      "prefix": "vcp_097RdF",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 121,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key1"
+    },
+    {
+      "prefix": "vcp_1QuaMG",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 113,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key20"
+    },
+    {
+      "prefix": "vcp_8ayJ4y",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 138,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key21"
+    },
+    {
+      "prefix": "vcp_4M5VEX",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 121,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key22"
+    },
+    {
+      "prefix": "vcp_7jwNdd",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 148,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key23"
+    },
+    {
+      "prefix": "gsk_w8cW7A",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key22"
+    },
+    {
+      "prefix": "sk-or-v1-e",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 541,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key13"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 574,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_cipher19051997"
+    },
+    {
+      "prefix": "sk-or-v1-7",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 524,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_jaime_p_viccente"
+    },
+    {
+      "prefix": "sk-or-v1-e",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 1402,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_jhuarcaya938"
+    },
+    {
       "prefix": "AQ.Ab8RN6I",
       "provider": "google_ai_studio",
       "valid": true,
@@ -74,11 +2189,619 @@
         "",
         ""
       ],
-      "latency_ms": 102,
+      "latency_ms": 152,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_dieguito"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 101,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_jaimepvicente"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 306,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key_pplx1"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 191,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key_pplx4"
+    },
+    {
+      "prefix": "sk-8abc82c",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 318,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_jaimepvicente"
+    },
+    {
+      "prefix": "sk-54b91da",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 316,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx8"
+    },
+    {
+      "prefix": "sk-or-v1-6",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 1228,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key14"
+    },
+    {
+      "prefix": "nvapi-0p0i",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 139,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key_tabletonephantom"
+    },
+    {
+      "prefix": "vcp_1moJSl",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 152,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key24"
+    },
+    {
+      "prefix": "vcp_8Lsnqo",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 136,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key25"
+    },
+    {
+      "prefix": "vcp_2lJGZt",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 119,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_vercel_key26"
+    },
+    {
+      "prefix": "rqsty-sk-3",
+      "provider": "requesty",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "doubleword/ergo-1.0:flex",
+        "doubleword/ergo-1.0",
+        "tensorx/qwen4-35b-a3b"
+      ],
+      "latency_ms": 867,
+      "codes": [
+        200
+      ],
+      "clave": "llm_requesty_key_2"
+    },
+    {
+      "prefix": "sk-cb83a0a",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 300,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_jaime_p_viccente"
+    },
+    {
+      "prefix": "sk-or-v1-5",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 581,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key15"
+    },
+    {
+      "prefix": "sk-or-v1-6",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 596,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_franchesco"
+    },
+    {
+      "prefix": "AQ.Ab8RN6J",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 106,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_cipher19051997"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 113,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_jaimedanielmartinez75"
+    },
+    {
+      "prefix": "AQ.Ab8RN6L",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 113,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_tabletonephantom"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 229,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key_pplx3"
+    },
+    {
+      "prefix": "sk-5b3c519",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 309,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx7"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 700,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key16"
+    },
+    {
+      "prefix": "sk-or-v1-0",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 548,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_franrussell81"
+    },
+    {
+      "prefix": "AQ.Ab8RN6J",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 109,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_dereckcito"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 131,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_jaimepviccente"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 114,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key4"
+    },
+    {
+      "prefix": "sk-3491f56",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 329,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_franchescopalacios9"
+    },
+    {
+      "prefix": "sk-or-v1-d",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 507,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_dereckcito"
+    },
+    {
+      "prefix": "sk-or-v1-b",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 297,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_jaimedaniel"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 106,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_franchescopalacios9"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 116,
       "codes": [
         200
       ],
       "clave": "llm_gemini_key_javier19051997"
+    },
+    {
+      "prefix": "nvapi-xRqR",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 132,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key_dereckcito"
+    },
+    {
+      "prefix": "sk-or-v1-f",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 318,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_dieguito"
+    },
+    {
+      "prefix": "sk-or-v1-3",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 578,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_jaimepvicente"
+    },
+    {
+      "prefix": "sk-or-v1-f",
+      "provider": "openrouter",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "stealth/tinsel-alpha",
+        "qwen/qwen4-35b-a3b",
+        "minimax/minimax-m4"
+      ],
+      "latency_ms": 1011,
+      "codes": [
+        200
+      ],
+      "clave": "llm_openrouter_key_tabletonephantom"
+    },
+    {
+      "prefix": "AQ.Ab8RN6I",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 109,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_franrussell81"
+    },
+    {
+      "prefix": "AQ.Ab8RN6J",
+      "provider": "google_ai_studio",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "",
+        "",
+        ""
+      ],
+      "latency_ms": 125,
+      "codes": [
+        200
+      ],
+      "clave": "llm_gemini_key_jhuarcaya938"
     },
     {
       "prefix": "sk-58ab7c7",
@@ -90,7 +2813,7 @@
         "deepseek-flash",
         "deepseek-v4-pro"
       ],
-      "latency_ms": 357,
+      "latency_ms": 303,
       "codes": [
         200
       ],
@@ -107,11 +2830,154 @@
         "qwen/qwen4-35b-a3b",
         "minimax/minimax-m4"
       ],
-      "latency_ms": 613,
+      "latency_ms": 385,
       "codes": [
         200
       ],
       "clave": "llm_openrouter_key_javier"
+    },
+    {
+      "prefix": "sk-098e77f",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 305,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_cipher19051997"
+    },
+    {
+      "prefix": "nvapi-UjK-",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 142,
+      "codes": [
+        200
+      ],
+      "clave": "llm_nvidia_key_dieguito"
+    },
+    {
+      "prefix": "sk-4f9381a",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 311,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx1"
+    },
+    {
+      "prefix": "sk-ant-api",
+      "provider": "anthropic",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "claude-fable-5-2",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5"
+      ],
+      "latency_ms": 217,
+      "codes": [
+        200
+      ],
+      "clave": "llm_anthropic_key_pplx2"
+    },
+    {
+      "prefix": "sk-22a3d90",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 305,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx6"
+    },
+    {
+      "prefix": "sk-f9269d2",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 341,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx9"
+    },
+    {
+      "prefix": "sk-5c7fc7e",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 328,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_dieguito"
+    },
+    {
+      "prefix": "sk-db37b5a",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 288,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_tabletonephantom"
+    },
+    {
+      "prefix": "gsk_b7xV4Z",
+      "provider": null,
+      "valid": false,
+      "veredicto": "bloqueada_frente",
+      "frente": "actions-runner",
+      "codes": [
+        403,
+        403,
+        403
+      ],
+      "clave": "llm_groq_key_pplx10"
     },
     {
       "prefix": "cfut_AiMml",
@@ -124,7 +2990,7 @@
         "fastino/gliner2-pii",
         "google/gemma-3-12b-it"
       ],
-      "latency_ms": 80,
+      "latency_ms": 143,
       "codes": [
         400,
         400,
@@ -137,6 +3003,54 @@
       "clave": "llm_keys_oct05.javier19051997.cloudflare.cfut[0]"
     },
     {
+      "prefix": "sk-797c2be",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 319,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_dereckcito"
+    },
+    {
+      "prefix": "sk-aa5316f",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 331,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx3"
+    },
+    {
+      "prefix": "sk-0e92907",
+      "provider": "deepseek",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "deepseek-flash",
+        "deepseek-v4-pro"
+      ],
+      "latency_ms": 307,
+      "codes": [
+        200
+      ],
+      "clave": "llm_deepseek_key_pplx10"
+    },
+    {
       "prefix": "cfut_Y9hVv",
       "provider": "nvidia_nim",
       "valid": true,
@@ -147,7 +3061,7 @@
         "fastino/gliner2-pii",
         "google/gemma-3-12b-it"
       ],
-      "latency_ms": 69,
+      "latency_ms": 121,
       "codes": [
         400,
         400,
@@ -158,6 +3072,359 @@
         200
       ],
       "clave": "llm_keys_oct05.javier19051997.cloudflare.cfut[1]"
+    },
+    {
+      "prefix": "DS1/deepse",
+      "provider": "nvidia_nim",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "bigcode/starcoder2-15b",
+        "fastino/gliner2-pii",
+        "google/gemma-3-12b-it"
+      ],
+      "latency_ms": 142,
+      "codes": [
+        400,
+        400,
+        400,
+        400,
+        400,
+        400,
+        200
+      ],
+      "clave": "llm_rotator_last_prov"
+    },
+    {
+      "prefix": "pUoZhJZDaD",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 336,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[0]"
+    },
+    {
+      "prefix": "vrOrgduJ4S",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 282,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[1]"
+    },
+    {
+      "prefix": "q95oxFC6P2",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 314,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[2]"
+    },
+    {
+      "prefix": "EytycV1BqK",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 1281,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[3]"
+    },
+    {
+      "prefix": "9680Hoq1UF",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 2422,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[4]"
+    },
+    {
+      "prefix": "48PtMKn3MX",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 971,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[5]"
+    },
+    {
+      "prefix": "nZ4ZvQpVPA",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 264,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[6]"
+    },
+    {
+      "prefix": "fZ4CunFmBt",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 264,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[7]"
+    },
+    {
+      "prefix": "ljjJDA9oyK",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 408,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[8]"
+    },
+    {
+      "prefix": "eaCRrTk8xz",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 262,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[9]"
+    },
+    {
+      "prefix": "Yvp0gDo1Xt",
+      "provider": "cohere",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [],
+      "latency_ms": 1593,
+      "codes": [
+        200
+      ],
+      "clave": "cohere_pool[10]"
+    },
+    {
+      "prefix": "ae4bb6f5-c",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 109,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[0]"
+    },
+    {
+      "prefix": "69d8adcb-b",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 80,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[1]"
+    },
+    {
+      "prefix": "edf7e4f7-1",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 93,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[2]"
+    },
+    {
+      "prefix": "ee24307d-8",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 106,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[3]"
+    },
+    {
+      "prefix": "9a28ed08-f",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 72,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[4]"
+    },
+    {
+      "prefix": "7b3284fc-1",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 74,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[5]"
+    },
+    {
+      "prefix": "b24db4ac-c",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 81,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[6]"
+    },
+    {
+      "prefix": "6cef2a1f-0",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 120,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[7]"
+    },
+    {
+      "prefix": "572c2d16-5",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 83,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[8]"
+    },
+    {
+      "prefix": "f3f34bf3-a",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 88,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[9]"
+    },
+    {
+      "prefix": "182b5102-f",
+      "provider": "sambanova",
+      "valid": true,
+      "veredicto": "viva",
+      "frente": "actions-runner",
+      "models": [
+        "GLM-5.3",
+        "MiniMax-M3.1-Flash",
+        "gemma-4-31B-it"
+      ],
+      "latency_ms": 90,
+      "codes": [
+        200
+      ],
+      "clave": "sambanova_pool[10]"
     }
   ]
 }
