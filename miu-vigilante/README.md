@@ -39,6 +39,30 @@ escritura doble falla, el error va a `errores` y al log, y la ronda sigue
 `veredictos_frente_escritos`. Coste: +1 subrequest por tanda (~22 total).
 Ver `veredictos_frente_20261202.md` (§4 mapa, §5 regla de muerte).
 
+**v3.3 (2026-12-05, fase 2a):** cubre los 235 nombres nuevos de los
+servicios cosechados 2026-12-03/04/05 en Canada `relay_config` (Resend 11,
+Cohere 10, Tavily 11, Activepieces 11, Upstash Redis 11, QStash 11,
+Cronitor API 12, Cronitor telemetry 9, GitHub Models 10, BetterStack API
+11, BetterStack telemetry 11, Aiven API 11, Aiven conn 11, TiDB conn 11,
+Atlas conn 11, Firebase API 11, Firebase SA 1, UptimeRobot 11, Ably 11,
+Pusher 11, ElevenLabs 11, SambaNova 11, Brevo 4, Neon API 1, Neon conn 1)
++ pools Fase 1a (`sambanova_pool` 11, `cohere_pool` 10; valores duplicados
+de las filas, una sola prueba, dos nombres). Verificadores solo con
+endpoint probado en la cosecha o en la sonda previa (una llamada por
+proveedor, 2026-12-05): SambaNova `GET /v1/models`; Cohere `POST /v2/chat`
+command-a-03-2025 micro-llamada; Resend `GET /domains` (401
+`restricted_api_key` = viva restringida, no muerta); Tavily `POST /search`;
+Activepieces `GET /api/v1/projects`; Cronitor `GET /api/monitors` (Basic);
+GitHub Models `GET api.github.com/user`; BetterStack `GET /api/v2/monitors`;
+Aiven `GET /v1/project`; UptimeRobot `POST /v2/getAccountDetails` (el
+veredicto vive en el cuerpo: `stat` ok/fail); Ably `GET /channels?key=`;
+Pusher `GET /channels` con firma HMAC-SHA256; ElevenLabs `GET /v1/user`;
+Brevo `GET /v3/account`; Neon `GET /v2/users/me`. Sin verificador conocido
+→ `sin_veredicto` SIN llamada: Upstash Redis/QStash, Cronitor y BetterStack
+telemetry, `aiven/tidb/atlas/neon_conn`, `firebase_api_key`,
+`firebase_sa_key`. La vuelta completa crece a ~400 unidades (~34 tandas,
+~17 h). Detalle en `integracion_fase2a_vigilante_20261205.md`.
+
 - **Fuente:** `relay_config` de Coord (groq_pool, Gemini, OpenRouter,
   Requesty, Nvidia, DeepSeek, cfut_ en sobres + pool, cfk_ en pool +
   mapas de correo, PATs Supabase) y Canada (mismos patrones LLM,
