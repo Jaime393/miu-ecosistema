@@ -27,6 +27,12 @@ name: LLM Pool Probe (disparar con keys desde relay)
 # tocar (fix3): 401 x3 -> invalida_401; 403 x3 -> bloqueada_frente; 429 x3
 # -> rate_limit; resto (mixto, timeout, transporte, 5xx) -> sin_veredicto.
 # Sin tocar: llm_groq_key* y deepseek_pool (7 claves, fila suelta no leida).
+# Reparado 2026-12-05 (fix4b): la fusion fix4 leia PostgREST por linea y
+# rompia en la primera fila (JSON multilinea, una fila por linea; los dos
+# dispatches del fix4 cayeron en ~10 s con JSONDecodeError). Ahora se
+# fusionan los dos documentos completos con json.load. La simulacion del
+# fix4 uso JSON compacto de una linea y no vio el fallo: simular siempre
+# contra la respuesta real de PostgREST.
 on:
   workflow_dispatch:
     inputs:
@@ -78,7 +84,13 @@ jobs:
               "$SUPA_METABOLICO/rest/v1/relay_config?clave=in.(sambanova_pool,cohere_pool)&select=clave,valor" \
               -H "apikey: $CANADA_ANON" -H "Authorization: Bearer $CANADA_ANON")
           fi
-          POOL=$(printf '%s\n%s\n' "$POOL" "$POOL2" | python3 -c "import sys,json; out=[]; [out.extend(json.loads(l)) for l in sys.stdin if l.strip()]; print(json.dumps(out))")
+          # PostgREST devuelve JSON MULTILINEA (una fila por linea): la
+          # fusion por linea (json.loads por linea) rompe en la primera
+          # fila (coma final). Se fusionan los dos documentos COMPLETOS
+          # con json.load, cada uno en su archivo temporal.
+          printf '%s' "$POOL" > /tmp/pool1.json
+          printf '%s' "$POOL2" > /tmp/pool2.json
+          POOL=$(python3 -c "import json; print(json.dumps(json.load(open('/tmp/pool1.json'))+json.load(open('/tmp/pool2.json'))))")
           N=$(echo "$POOL" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d))')
           echo "Pool LLM $SOURCE: $N claves"
           if [ "$N" -eq 0 ]; then
