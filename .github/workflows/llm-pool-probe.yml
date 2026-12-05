@@ -13,6 +13,20 @@ name: LLM Pool Probe (disparar con keys desde relay)
 # invalida_401 sino bloqueada_frente (el frente esta bloqueado, no la
 # clave); cada resultado, el registry y el gossip llevan frente
 # "actions-runner"; contador nuevo bloqueada_frente (7 contadores).
+# Reparado 2026-12-05 (Fase 2b, fix4): pools Fase 1a sambanova_pool (11) y
+# cohere_pool (10) entran al probe. Viven como filas sueltas (clave =
+# sambanova_pool / cohere_pool), NO bajo llm_*, y su valor es un array JSON
+# de claves: se leen aparte (clave=in.(sambanova_pool,cohere_pool)) y se
+# fusionan con el pool principal; cada elemento se prueba como clave propia
+# con proveedor forzado por la fila. SambaNova: GET
+# https://api.sambanova.ai/v1/models, Bearer -> 200. Cohere: POST
+# https://api.cohere.com/v2/chat, modelo command-a-03-2025, micro-llamada
+# (max_tokens 5) -> 200. Sus claves no tienen prefijo distintivo (UUID /
+# 40 alfanumericos), asi que el enrutado por prefijo no las alcanza: van
+# por proveedor forzado, nunca por "probar todos". Reglas de veredicto sin
+# tocar (fix3): 401 x3 -> invalida_401; 403 x3 -> bloqueada_frente; 429 x3
+# -> rate_limit; resto (mixto, timeout, transporte, 5xx) -> sin_veredicto.
+# Sin tocar: llm_groq_key* y deepseek_pool (7 claves, fila suelta no leida).
 on:
   workflow_dispatch:
     inputs:
@@ -52,6 +66,19 @@ jobs:
           POOL=$(curl -sf --retry 3 --retry-delay 2 \
             "$SUPA_METABOLICO/rest/v1/relay_config?$QUERY&select=clave,valor" \
             -H "apikey: $CANADA_ANON" -H "Authorization: Bearer $CANADA_ANON")
+          # Pools Fase 1a (Fase 2b, fix4): sambanova_pool y cohere_pool son
+          # filas sueltas, fuera de llm_*. Se leen aparte y se fusionan con
+          # el pool principal. La rama javier no las lleva (su pool vive
+          # dentro de llm_*javier*). Si esta lectura falla, el paso aborta
+          # (curl -sf + bash -e): fallo visible, no 0 claves en silencio.
+          if [ "$SOURCE" = "javier" ]; then
+            POOL2="[]"
+          else
+            POOL2=$(curl -sf --retry 3 --retry-delay 2 \
+              "$SUPA_METABOLICO/rest/v1/relay_config?clave=in.(sambanova_pool,cohere_pool)&select=clave,valor" \
+              -H "apikey: $CANADA_ANON" -H "Authorization: Bearer $CANADA_ANON")
+          fi
+          POOL=$(printf '%s\n%s\n' "$POOL" "$POOL2" | python3 -c "import sys,json; out=[]; [out.extend(json.loads(l)) for l in sys.stdin if l.strip()]; print(json.dumps(out))")
           N=$(echo "$POOL" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(len(d))')
           echo "Pool LLM $SOURCE: $N claves"
           if [ "$N" -eq 0 ]; then
@@ -101,7 +128,25 @@ jobs:
              "url": "https://api.deepseek.com/v1/models", "auth": "bearer"},
           ]
 
-          def probe(key):
+          # Proveedores sin prefijo distintivo (Fase 2b, fix4): las claves
+          # de SambaNova son UUID y las de Cohere 40 alfanumericos sin
+          # prefijo comun; el enrutado por prefijo no las alcanza. Solo se
+          # llegan por proveedor forzado desde la fila *_pool que las
+          # contiene (POOL_PROVIDER). Nunca entran en el "probar todos".
+          PROVIDERS_EXTRA = {
+            "sambanova": {"provider": "sambanova",
+             "url": "https://api.sambanova.ai/v1/models", "auth": "bearer"},
+            "cohere": {"provider": "cohere",
+             "url": "https://api.cohere.com/v2/chat", "auth": "bearer",
+             "method": "POST",
+             "body": {"model": "command-a-03-2025",
+                      "messages": [{"role": "user", "content": "hi"}],
+                      "max_tokens": 5}},
+          }
+          POOL_PROVIDER = {"sambanova_pool": "sambanova",
+                           "cohere_pool": "cohere"}
+
+          def probe(key, provider_hint=None):
               # Hasta 3 intentos por proveedor (esperas 1 s, 3 s). Un solo
               # intento no es veredicto: el runner comparte IP y un 429 por
               # rate-limit caia antes en el mismo camino que un 401.
@@ -113,7 +158,10 @@ jobs:
               #   resto (mixto, timeout, transporte, 5xx) -> sin_veredicto (no invalida)
               #   Cada resultado lleva frente: "actions-runner".
               prefix = key[:10]
-              candidates = [p for p in PROVIDERS if key.startswith(p['prefix'])] or PROVIDERS
+              if provider_hint and provider_hint in PROVIDERS_EXTRA:
+                  candidates = [PROVIDERS_EXTRA[provider_hint]]
+              else:
+                  candidates = [p for p in PROVIDERS if key.startswith(p['prefix'])] or PROVIDERS
               codes = []
               saw_429 = False
               saw_401 = False
@@ -124,10 +172,15 @@ jobs:
                   if p['auth'] == 'bearer': headers['Authorization'] = f'Bearer {key}'
                   elif p['auth'] == 'x-api-key': headers['x-api-key'] = key
                   for hk, hv in p.get('headers', {}).items(): headers[hk] = hv
+                  # POST con cuerpo JSON (Cohere /v2/chat, micro-llamada);
+                  # el resto es GET sin cuerpo, como antes.
+                  data = None
+                  if p.get('method') == 'POST':
+                      data = json.dumps(p.get('body', {})).encode()
                   attempt_codes = []
                   for attempt in range(3):
                       try:
-                          req = urllib.request.Request(url, headers=headers)
+                          req = urllib.request.Request(url, data=data, headers=headers)
                           t0 = time.time()
                           with urllib.request.urlopen(req, timeout=8) as r:
                               d = json.loads(r.read())
@@ -166,13 +219,33 @@ jobs:
 
           results = []
           for entry in entries:
-              key = entry.get('valor', '')
-              if not key or len(key) < 10: continue
-              r = probe(key)
-              r['clave'] = entry.get('clave', '')
-              print(f"{entry.get('clave','?')}: {r.get('provider','?')} valid={r['valid']} veredicto={r.get('veredicto','?')}")
-              results.append(r)
-              time.sleep(0.4)
+              clave = entry.get('clave', '')
+              valor = entry.get('valor', '')
+              # Filas *_pool (Fase 2b, fix4): valor es un array JSON de
+              # claves; cada elemento es una clave propia con proveedor
+              # forzado por la fila. Una fila mal formada aporta 0 claves
+              # y no tumba la corrida.
+              hint = POOL_PROVIDER.get(clave)
+              if hint:
+                  if isinstance(valor, list):
+                      subkeys = valor
+                  elif isinstance(valor, str) and valor.strip().startswith('['):
+                      try:
+                          subkeys = json.loads(valor)
+                      except Exception:
+                          subkeys = []
+                  else:
+                      subkeys = []
+                  items = [(f'{clave}[{i}]', k, hint) for i, k in enumerate(subkeys)]
+              else:
+                  items = [(clave, valor, None)]
+              for sub_clave, key, sub_hint in items:
+                  if not key or len(key) < 10: continue
+                  r = probe(key, sub_hint)
+                  r['clave'] = sub_clave
+                  print(f"{sub_clave}: {r.get('provider','?')} valid={r['valid']} veredicto={r.get('veredicto','?')}")
+                  results.append(r)
+                  time.sleep(0.4)
 
           validas = sum(1 for r in results if r.get('veredicto') == 'viva')
           invalidas_401 = sum(1 for r in results if r.get('veredicto') == 'invalida_401')
