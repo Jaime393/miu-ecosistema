@@ -47,6 +47,33 @@
  * al log, y la ronda SIGUE (gossip y cursor se escriben igual). Coste:
  * +1 subrequest por tanda (~22 total, lejos del tope 50).
  *
+ * v3.3 (2026-12-05, fase 2a, cosecha 2026-12-03/04/05): cubre los nombres
+ * nuevos de los servicios cosechados, leídos de Canada relay_config (Coord
+ * no trae ninguno de estos prefijos: verificado 2026-12-05 en el dump
+ * local, 0/25). 235 nombres en 25 prefijos + pools Fase 1a (sambanova_pool
+ * 11, cohere_pool 10; sus valores duplican las filas, misma prueba, dos
+ * nombres). Verificadores SOLO con endpoint probado en la cosecha o en la
+ * sonda previa v3.3 (una llamada por proveedor, clave jaimepvicente,
+ * 2026-12-05, todo 200 salvo Resend): SambaNova GET /v1/models; Cohere
+ * POST /v2/chat command-a-03-2025 micro-llamada (max_tokens 5; ~120
+ * llamadas/mes por clave, lejos del trial ~1000); Resend GET /domains
+ * (401 restricted_api_key = VIVA restringida a solo-envío, no muerta);
+ * Tavily POST /search (1 crédito); Activepieces GET /api/v1/projects;
+ * Cronitor GET /api/monitors con Basic (clave como usuario); GitHub
+ * Models GET api.github.com/user; BetterStack GET /api/v2/monitors;
+ * Aiven GET /v1/project; UptimeRobot POST /v2/getAccountDetails (el
+ * veredicto vive en el cuerpo: stat ok/fail, no en el HTTP); Ably GET
+ * /channels?key=; Pusher GET /channels con firma HMAC-SHA256; ElevenLabs
+ * GET /v1/user; Brevo GET /v3/account; Neon GET /v2/users/me. SIN
+ * verificador conocido → sin_veredicto SIN llamada (nunca se inventa un
+ * endpoint): Upstash Redis/QStash (/ping y /v2/topics quedaron PENDIENTES
+ * en la cosecha; el token Redis además no trae su host), Cronitor y
+ * BetterStack telemetry (claves de ingesta), aiven/tidb/atlas/neon_conn
+ * (connection strings, sin TCP desde un Worker), firebase_api_key (solo
+ * guardada) y firebase_sa_key. La vuelta completa crece a ~400 unidades
+ * (~34 tandas, ~17 h). Límite de lectura relay_config subido a 1000
+ * (las ~485 filas del filtro `or` rozaban el 500 anterior).
+ *
  * REGLAS DURAS (skills miu_token_verifier + miu_llm_pool_probe):
  *  - NUNCA valores de claves en el código, en el repo, en gossip, en
  *    tokens_estado ni en los logs. Los valores viven solo en memoria
@@ -95,7 +122,20 @@ const TIMEOUT_MS = 10000;
 
 // ---- Tipos ----
 
-type Proveedor = 'groq' | 'gemini' | 'openrouter' | 'requesty' | 'nvidia' | 'deepseek' | 'hf' | 'cloudflare' | 'cfk' | 'supabase' | 'vercel';
+type Proveedor = 'groq' | 'gemini' | 'openrouter' | 'requesty' | 'nvidia' | 'deepseek' | 'hf' | 'cloudflare' | 'cfk' | 'supabase' | 'vercel' | 'sambanova' | 'cohere' | 'resend' | 'tavily' | 'activepieces' | 'upstash_redis' | 'upstash_qstash' | 'cronitor' | 'cronitor_telemetry' | 'github_models' | 'betterstack' | 'betterstack_telemetry' | 'aiven' | 'conn' | 'firebase' | 'firebase_sa' | 'uptimerobot' | 'ably' | 'pusher' | 'elevenlabs' | 'brevo' | 'neon';
+
+// Proveedores SIN verificador conocido (v3.3): se registran y se marcan
+// sin_veredicto SIN llamada al proveedor (ver cargarUnidades). Nunca se
+// inventa un endpoint para ellos.
+const SIN_VERIFICADOR = new Set<Proveedor>([
+  'upstash_redis',
+  'upstash_qstash',
+  'cronitor_telemetry',
+  'betterstack_telemetry',
+  'conn',
+  'firebase',
+  'firebase_sa',
+]);
 
 interface Unidad {
   proveedor: Proveedor;
@@ -190,8 +230,35 @@ async function leerTodoRelay(
     'clave.eq.hf_token_jaime363_write',
     'clave.eq.hf_token_jaime363_read',
     'clave.eq.hf_token_jaime363_fine',
+    'clave.ilike.resend_api_key_%',
+    'clave.ilike.cohere_api_key_%',
+    'clave.ilike.tavily_api_key_%',
+    'clave.ilike.activepieces_api_key_%',
+    'clave.ilike.upstash_redis_token_%',
+    'clave.ilike.upstash_qstash_token_%',
+    'clave.ilike.cronitor_api_key_%',
+    'clave.ilike.cronitor_telemetry_key_%',
+    'clave.ilike.github_models_token_%',
+    'clave.ilike.betterstack_api_key_%',
+    'clave.ilike.betterstack_telemetry_key_%',
+    'clave.ilike.aiven_api_token_%',
+    'clave.ilike.aiven_conn_%',
+    'clave.ilike.tidb_conn_%',
+    'clave.ilike.atlas_conn_%',
+    'clave.ilike.firebase_api_key_%',
+    'clave.ilike.firebase_sa_key_%',
+    'clave.ilike.uptimerobot_api_key_%',
+    'clave.ilike.ably_api_key_%',
+    'clave.ilike.pusher_app_%',
+    'clave.ilike.elevenlabs_api_key_%',
+    'clave.ilike.sambanova_api_key_%',
+    'clave.ilike.brevo_api_key_%',
+    'clave.ilike.neon_api_key_%',
+    'clave.ilike.neon_conn_%',
+    'clave.eq.sambanova_pool',
+    'clave.eq.cohere_pool',
   ].join(',');
-  const r = await sbGet(env, base, anon, `relay_config?or=${encodeURIComponent(`(${ors})`)}&select=clave,valor&limit=500`);
+  const r = await sbGet(env, base, anon, `relay_config?or=${encodeURIComponent(`(${ors})`)}&select=clave,valor&limit=1000`);
   if (!r.ok) throw new Error(`leer relay_config ${base}: HTTP ${r.status}`);
   return (await r.json()) as { clave: string; valor: unknown }[];
 }
@@ -385,6 +452,74 @@ async function cargarUnidades(env: Env): Promise<{ unidades: Unidad[]; cfkSinEma
     }
   }
 
+  // ---- Fase 2a (v3.3, 2026-12-05): servicios cosechados 2026-12-03/04/05 ----
+  // 235 nombres en Canada relay_config (verificado en vivo 2026-12-05, dos
+  // listados por prefijo + eq puntuales; Coord trae 0 de estos prefijos).
+  // Cada prefijo carga por nombre en AMBOS proyectos; la deduplicación por
+  // valor evita probar dos veces lo mismo (Resend y Cohere colapsan las
+  // variantes con puntos: mismo valor, dos nombres, una sola prueba).
+  // Cohere: 10 filas (jaimepvicente, sin jaimepviccente — colapso SÉ);
+  // dieguito/dereckcito llevan la fila SIN vg16. SambaNova: 11 filas CON
+  // vg16 (dieguitovg16, dereckcitovg16). Cronitor API trae 12 (extra
+  // jaime.p.viccente con puntos); Cronitor telemetry 9 (faltan
+  // jaimepvicente y jaimepviccente); GitHub Models 10 (falta
+  // tabletonephantom); Brevo 4; Neon 1+1. Esos huecos son del frente de
+  // registro, no del vigilante: aquí solo se cubre lo que existe.
+  for (const filas of [filasCoord, filasCan]) {
+    for (const [prefijo, proveedor] of [
+      ['resend_api_key_', 'resend'],
+      ['tavily_api_key_', 'tavily'],
+      ['activepieces_api_key_', 'activepieces'],
+      ['cronitor_api_key_', 'cronitor'],
+      ['github_models_token_', 'github_models'],
+      ['betterstack_api_key_', 'betterstack'],
+      ['aiven_api_token_', 'aiven'],
+      ['uptimerobot_api_key_', 'uptimerobot'],
+      ['ably_api_key_', 'ably'],
+      ['pusher_app_', 'pusher'],
+      ['elevenlabs_api_key_', 'elevenlabs'],
+      ['brevo_api_key_', 'brevo'],
+      ['neon_api_key_', 'neon'],
+      ['cohere_api_key_', 'cohere'],
+      ['sambanova_api_key_', 'sambanova'],
+    ] as const) {
+      for (const r of porPatron(filas, prefijo)) agregar(proveedor, r.clave, r.valor);
+    }
+  }
+  // Pools Fase 1a (Canada): sus valores duplican las filas individuales,
+  // así que cada elemento añade su nombre `pool#N` a la misma unidad (una
+  // sola prueba por valor, veredicto para ambos nombres). groq_pool y
+  // deepseek_pool quedan FUERA (fuera de alcance).
+  agregarLista('cohere', 'cohere_pool', mapaCan.get('cohere_pool') ?? mapaCoord.get('cohere_pool') ?? null, (s) => s.length >= 10);
+  agregarLista('sambanova', 'sambanova_pool', mapaCan.get('sambanova_pool') ?? mapaCoord.get('sambanova_pool') ?? null, (s) => s.length >= 10);
+
+  // ---- Sin verificador conocido (v3.3): se registran, sin llamada ----
+  // Upstash Redis/QStash: /ping y /v2/topics quedaron PENDIENTES en la
+  // cosecha (sin verificación en vivo); el token Redis además no trae su
+  // host en relay_config. Cronitor/BetterStack telemetry: claves de
+  // ingesta sin endpoint de lectura verificado. aiven_conn/tidb_conn/
+  // atlas_conn/neon_conn: connection strings (sin TCP desde un Worker).
+  // firebase_api_key: solo guardada, sin verificación. firebase_sa_key:
+  // service account sin verificador en la cosecha. Todas quedan en
+  // sin_veredicto con nota 'sin_verificador' (ver ejecutarTanda): nunca
+  // se inventa un endpoint ni un veredicto.
+  for (const filas of [filasCoord, filasCan]) {
+    for (const [prefijo, proveedor] of [
+      ['upstash_redis_token_', 'upstash_redis'],
+      ['upstash_qstash_token_', 'upstash_qstash'],
+      ['cronitor_telemetry_key_', 'cronitor_telemetry'],
+      ['betterstack_telemetry_key_', 'betterstack_telemetry'],
+      ['aiven_conn_', 'conn'],
+      ['tidb_conn_', 'conn'],
+      ['atlas_conn_', 'conn'],
+      ['neon_conn_', 'conn'],
+      ['firebase_api_key_', 'firebase'],
+      ['firebase_sa_key_', 'firebase_sa'],
+    ] as const) {
+      for (const r of porPatron(filas, prefijo)) agregar(proveedor, r.clave, r.valor);
+    }
+  }
+
   // Orden determinista: proveedor, luego primer nombre. El cursor indexa esta lista.
   const unidades = [...porValor.values()].sort((a, b) =>
     a.proveedor === b.proveedor
@@ -404,6 +539,19 @@ interface Prueba {
   transporte: boolean; // timeout o corte de red (reintentable una vez)
   esWaf: boolean; // 403 firmado por Cloudflare
   body: string | null; // primeros bytes de la respuesta (solo se lee; nunca se guarda)
+  nota?: string; // veredicto forzado sin llamada (p. ej. pusher_json_invalido)
+}
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 async function probar(
@@ -412,6 +560,8 @@ async function probar(
   email?: string,
 ): Promise<Prueba> {
   let url = '';
+  let method = 'GET';
+  let body: string | undefined;
   const headers: Record<string, string> = {};
   if (proveedor === 'groq') {
     url = 'https://api.groq.com/openai/v1/models';
@@ -449,6 +599,100 @@ async function probar(
     // Token Vercel: GET /v2/user es solo lectura y basta para la viveza.
     url = 'https://api.vercel.com/v2/user';
     headers.Authorization = `Bearer ${valor}`;
+  } else if (proveedor === 'sambanova') {
+    // Fase 1a: GET /v1/models 200 en 11/11. Es un listado, no una
+    // inferencia: no consume la cuota de 20 req/día por modelo.
+    url = 'https://api.sambanova.ai/v1/models';
+    headers.Authorization = `Bearer ${valor}`;
+  } else if (proveedor === 'cohere') {
+    // Fase 1a: POST /v2/chat command-a-03-2025, micro-llamada
+    // (max_tokens 5), 200 en 10/10. ~4 llamadas/día por clave en la
+    // vuelta del vigilante, lejos del trial ~1000/mes por cuenta.
+    url = 'https://api.cohere.com/v2/chat';
+    headers.Authorization = `Bearer ${valor}`;
+    headers['Content-Type'] = 'application/json';
+    method = 'POST';
+    body = JSON.stringify({ model: 'command-a-03-2025', messages: [{ role: 'user', content: 'hi' }], max_tokens: 5 });
+  } else if (proveedor === 'resend') {
+    // GET /domains: 200 vivo; 401 restricted_api_key = clave VIVA de
+    // solo-envío (cosecha 2026-12-03 + sonda v3.3: 401 con la marca en el
+    // cuerpo). Nunca se envía un correo de prueba (escritura).
+    url = 'https://api.resend.com/domains';
+    headers.Authorization = `Bearer ${valor}`;
+  } else if (proveedor === 'tavily') {
+    // Micro-búsqueda real: POST /search 200 en la cosecha (1 resultado).
+    // Cuesta 1 crédito por llamada (free 1000/mes por cuenta).
+    url = 'https://api.tavily.com/search';
+    headers.Authorization = `Bearer ${valor}`;
+    headers['Content-Type'] = 'application/json';
+    method = 'POST';
+    body = JSON.stringify({ query: 'test', max_results: 1 });
+  } else if (proveedor === 'activepieces') {
+    // GET /api/v1/projects 200 en la cosecha.
+    url = 'https://cloud.activepieces.com/api/v1/projects';
+    headers.Authorization = `Bearer ${valor}`;
+  } else if (proveedor === 'cronitor') {
+    // GET /api/monitors 200 en la cosecha. Cronitor autentica con HTTP
+    // Basic y la API key como usuario (sonda v3.3: Basic 200).
+    url = 'https://cronitor.io/api/monitors';
+    headers.Authorization = `Basic ${btoa(`${valor}:`)}`;
+  } else if (proveedor === 'github_models') {
+    // PAT fine-grained models:read: GET api.github.com/user 200 en la
+    // cosecha. (La micro-llamada a models.github.ai NO fue verificable.)
+    url = 'https://api.github.com/user';
+    headers.Authorization = `Bearer ${valor}`;
+  } else if (proveedor === 'betterstack') {
+    // GET uptime.betterstack.com/api/v2/monitors 200 en la cosecha.
+    url = 'https://uptime.betterstack.com/api/v2/monitors';
+    headers.Authorization = `Bearer ${valor}`;
+  } else if (proveedor === 'aiven') {
+    // GET api.aiven.io/v1/project 200 en la cosecha.
+    url = 'https://api.aiven.io/v1/project';
+    headers.Authorization = `Bearer ${valor}`;
+  } else if (proveedor === 'uptimerobot') {
+    // POST /v2/getAccountDetails 200 + stat ok en la cosecha. La API v2
+    // devuelve HTTP 200 también con clave inválida: el veredicto vive en
+    // el cuerpo (ver clasificar). Form-urlencoded, como documenta la API.
+    url = 'https://api.uptimerobot.com/v2/getAccountDetails';
+    headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    method = 'POST';
+    body = `api_key=${encodeURIComponent(valor)}`;
+  } else if (proveedor === 'ably') {
+    // GET /channels?key= 200 en la cosecha (canal my-first-chan).
+    url = `https://rest.ably.io/channels?key=${encodeURIComponent(valor)}`;
+  } else if (proveedor === 'pusher') {
+    // GET /channels con firma HMAC-SHA256 200 {"channels":{}} en la
+    // cosecha y en la sonda v3.3. El valor es JSON {app_id, key, secret,
+    // cluster}; si no parsea, sin veredicto (nunca se inventa la firma).
+    let cred: { app_id?: unknown; key?: unknown; secret?: unknown; cluster?: unknown };
+    try {
+      cred = JSON.parse(valor) as { app_id?: unknown; key?: unknown; secret?: unknown; cluster?: unknown };
+    } catch {
+      return { http: null, latencia_ms: null, transporte: false, esWaf: false, body: null, nota: 'pusher_json_invalido' };
+    }
+    const appId = String(cred.app_id ?? '');
+    const pkey = String(cred.key ?? '');
+    const psecret = String(cred.secret ?? '');
+    const cluster = String(cred.cluster ?? '');
+    if (!appId || !pkey || !psecret || !cluster) {
+      return { http: null, latencia_ms: null, transporte: false, esWaf: false, body: null, nota: 'pusher_json_invalido' };
+    }
+    const ts = Math.floor(Date.now() / 1000);
+    const qs = `auth_key=${pkey}&auth_timestamp=${ts}&auth_version=1.0`;
+    const sig = await hmacSha256Hex(psecret, `GET\n/apps/${appId}/channels\n${qs}`);
+    url = `https://api-${cluster}.pusher.com/apps/${appId}/channels?${qs}&auth_signature=${sig}`;
+  } else if (proveedor === 'elevenlabs') {
+    // GET /v1/user con xi-api-key 200 en la cosecha.
+    url = 'https://api.elevenlabs.io/v1/user';
+    headers['xi-api-key'] = valor;
+  } else if (proveedor === 'brevo') {
+    // GET /v3/account con api-key 200 (×3) en la cosecha.
+    url = 'https://api.brevo.com/v3/account';
+    headers['api-key'] = valor;
+  } else if (proveedor === 'neon') {
+    // GET /v2/users/me 200 en la cosecha.
+    url = 'https://console.neon.tech/api/v2/users/me';
+    headers.Authorization = `Bearer ${valor}`;
   } else {
     url = 'https://huggingface.co/api/whoami-v2';
     headers.Authorization = `Bearer ${valor}`;
@@ -459,6 +703,8 @@ async function probar(
     try {
       const r = await fetch(url, {
         headers,
+        method,
+        body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
       // Consumir el cuerpo para cerrar la conexión; el contenido no se guarda.
@@ -480,8 +726,34 @@ async function probar(
 }
 
 function clasificar(proveedor: Proveedor, p: Prueba): { estado: Veredicto['estado']; nota: string } {
+  if (p.nota) return { estado: 'sin_veredicto', nota: p.nota };
   if (p.transporte || p.http === null) return { estado: 'sin_veredicto', nota: 'transporte' };
   if (p.http === 429) return { estado: 'sin_veredicto', nota: 'rate_limit_429' };
+  if (proveedor === 'resend') {
+    // GET /domains con clave válida de solo-envío da 401 restricted_api_key
+    // (cosecha 2026-12-03 + sonda v3.3): es una clave VIVA restringida, no
+    // muerta. Solo los dos casos nombrados deciden; cualquier otro 401
+    // queda sin veredicto (nunca muerte por un cuerpo no reconocido).
+    if (p.http === 200) return { estado: 'vivo', nota: 'ok' };
+    if (p.http === 401) {
+      if ((p.body ?? '').includes('restricted_api_key')) return { estado: 'vivo', nota: 'send_only_restricted' };
+      if ((p.body ?? '').includes('invalid')) return { estado: 'muerto', nota: 'http_401' };
+      return { estado: 'sin_veredicto', nota: 'http_401_sin_marca' };
+    }
+    return { estado: 'sin_veredicto', nota: `http_${p.http}` };
+  }
+  if (proveedor === 'uptimerobot') {
+    // La API v2 devuelve HTTP 200 también con clave inválida; el veredicto
+    // vive en el cuerpo: stat ok → viva; stat fail → muerta (cosecha
+    // 2026-12-04 + sonda v3.3: 200 + stat ok). Sin marca, sin veredicto.
+    if (p.http === 200) {
+      const plano = (p.body ?? '').replace(/\s/g, '');
+      if (plano.includes('"stat":"ok"')) return { estado: 'vivo', nota: 'ok' };
+      if (plano.includes('"stat":"fail"')) return { estado: 'muerto', nota: 'http_200_stat_fail' };
+      return { estado: 'sin_veredicto', nota: 'uptimerobot_respuesta_inesperada' };
+    }
+    return { estado: 'sin_veredicto', nota: `http_${p.http}` };
+  }
   if (proveedor === 'cloudflare') {
     // tokens/verify es un endpoint de verificación: un 4xx es un
     // token inválido (observado 400/401 en tokens viejos del barrido;
@@ -744,7 +1016,7 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
   // Fallos consecutivos previos (para no perder la cuenta).
   const prevFallos = new Map<string, number>();
   try {
-    const r = await sbGet(env, env.CANADA_URL, env.CANADA_ANON, 'tokens_estado?select=clave,fallos_consecutivos&limit=500');
+    const r = await sbGet(env, env.CANADA_URL, env.CANADA_ANON, 'tokens_estado?select=clave,fallos_consecutivos&limit=1000');
     if (r.ok) {
       const rows = (await r.json()) as { clave: string; fallos_consecutivos: number }[];
       for (const row of rows) prevFallos.set(row.clave, row.fallos_consecutivos ?? 0);
@@ -769,6 +1041,19 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
       // Proveedor con 429 en esta tanda: se salta, sin gastar llamada.
       for (const nombre of u.nombres) {
         veredictos.push({ clave: nombre, tipo: u.proveedor, estado: 'sin_veredicto', http: null, nota: 'omitido_429', latencia_ms: null });
+      }
+      procesadas++;
+      continue;
+    }
+    if (SIN_VERIFICADOR.has(u.proveedor)) {
+      // v3.3: sin verificador conocido → sin_veredicto SIN llamada al
+      // proveedor (nunca se inventa un endpoint). No consume pausa ni
+      // tiempo de red; solo avanza el cursor y deja el veredicto honesto.
+      const pp = (porProveedor[u.proveedor] ??= { probadas: 0, vivos: 0, muertos: 0, sin_veredicto: 0 });
+      pp.probadas += u.nombres.length;
+      pp.sin_veredicto += u.nombres.length;
+      for (const nombre of u.nombres) {
+        veredictos.push({ clave: nombre, tipo: u.proveedor, estado: 'sin_veredicto', http: null, nota: 'sin_verificador', latencia_ms: null });
       }
       procesadas++;
       continue;
