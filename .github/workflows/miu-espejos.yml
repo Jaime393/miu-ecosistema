@@ -1,0 +1,30 @@
+# Pipeline de re-despliegue de los 6 espejos Netlify del tablero MIU.
+# Modelo: miu-status.yml (Space HF, regeneración cada 30 min por Actions).
+# Los espejos se regeneran cada 2 h (el retraso actual es ~160 filas/h;
+# un espejo no necesita la latencia del Space).
+# El scheduler de Actions no dispara de forma fiable en este repo: el
+# disparo lo hace el job pg_cron 289 'gh-dispatch-miu-espejos-2h'
+# (CALL fn_dispatch_github_workflow('miu-espejos.yml', NULL), '23 */2 * * *').
+# El script lee los tokens Netlify desde relay_config (Canada) con
+# CANADA_ANON y re-despliega los 6 sitios por API de Netlify.
+# Preparado por K5 el 2026-12-07 (tanda K4, aplicación de los 5 cambios).
+# CREAR POR LA WEB UI (la App del conector no puede crear .github/workflows/).
+name: miu-espejos
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  redesplegar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Re-desplegar los 6 espejos Netlify
+        run: python .github/scripts/reconstruir_espejos.py --deploy
+        env:
+          CANADA_ANON: ${{ secrets.CANADA_ANON }}
