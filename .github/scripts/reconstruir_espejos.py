@@ -26,7 +26,13 @@ import time
 import zipfile
 from datetime import datetime, timezone, timedelta
 
+import os
+
 DIR = "/home/hatch/workspace/reconstruccion"
+# Salidas: en Actions el checkout es GITHUB_WORKSPACE (en local, DIR).
+# Sin esto el primer write revienta en Actions: /home/hatch no existe ahí.
+OUTDIR = os.environ.get("GITHUB_WORKSPACE", DIR)
+os.makedirs(OUTDIR, exist_ok=True)
 CAN = "https://fxmupxpwzzxnjcscpyuw.supabase.co/rest/v1/"
 NL = "https://api.netlify.com/api/v1/"
 MGMT = "https://api.supabase.com/v1/projects/fxmupxpwzzxnjcscpyuw/database/query"
@@ -133,7 +139,7 @@ def main():
     print(f"vivo: gossip={gossip} mapa={mapa} cron={cron['activos']}/{cron['total']}")
     html = construir_html(f"{gossip:,}".replace(",", "."), f"{mapa:,}".replace(",", "."),
                           str(cron["activos"]), str(cron["total"]))
-    out_path = DIR + "/k4_espejo_index.html"
+    out_path = OUTDIR + "/k4_espejo_index.html"
     open(out_path, "w").write(html)
     print(f"index.html generado: {out_path} ({len(html)} B)")
     buf = io.BytesIO()
@@ -192,7 +198,7 @@ def main():
                                                "gossip": gossip, "mapa": mapa}})],
             capture_output=True, text=True, timeout=60)
         print("  gossip:", "OK" if out.returncode == 0 else f"rc={out.returncode}")
-    json.dump(resultados, open(DIR + "/k4_espejos_resultados.json", "w"), indent=1)
+    json.dump(resultados, open(OUTDIR + "/k4_espejos_resultados.json", "w"), indent=1)
     print(json.dumps(resultados, indent=1))
     return 0
 
