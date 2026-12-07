@@ -12,6 +12,11 @@
  * La autoridad del veredicto sigue siendo detectarDesafio del runner.
  * El SW se busca por el ID de la extensión (derivado de la ruta o
  * fijado por `key` en el manifiesto), nunca serviceWorkers()[0].
+ * Versión 2.6-corredor-c (2026-12-07, STAGING LOCAL SIN DESPLEGAR): P1 secretos
+ * por placeholder {{secret:NOMBRE}}, P2a TOTP generado en el ejecutor desde
+ * semilla en GitHub Secret, P3 modo headed opcional en el camino normal.
+ * La base es la v2.5-paso67 desplegada (sha256 d9716aa0...); este archivo es
+ * solo staging para revision con la palabra de Jardinero, NO esta en el repo.
  * Versión 2.5-paso67 (2026-12-01): paso 6 (endurecer) + paso 7 (mando
  * vía B). La extensión devuelve dwell_ms y eventos del lote en el
  * resultado de ejecutarTarea y el runner los registra en el intento
@@ -72,7 +77,7 @@ import { execSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto'; // corredor C (P2a): createHmac para TOTP
 import { comportarse, leerTelemetriaDemo, muestrearPerfil, teclearHumano, crearRng } from './comportamiento.mjs';
 import { elegirPerfil, limitesPermitido } from './selector.mjs';
 import { sondearDeteccion } from './sonda_deteccion.mjs';
@@ -558,6 +563,70 @@ async function detectarDesafio(page, esperaMs = 25000) {
   return { presente: false, superado: false, motivo: 'sin_widget', evidencia };
 }
 
+// ---- Corredor C (P1/P2a): secretos por placeholder y TOTP en el ejecutor ----
+// P1: {{secret:NOMBRE}} se sustituye por process.env[NOMBRE] en proceso.
+//   Si el secreto no existe, la tarea falla SIN guardar el tarro y SIN
+//   registrar el valor (el error solo nombra el secreto, nunca su valor).
+// P2a: {{totp:CUENTA}} genera el codigo TOTP (RFC 6238, 6 digitos, 30 s)
+//   desde la semilla base32 en process.env[`MIU_TOTP_SEED_${CUENTA}`].
+//   Sin dependencias nuevas: HMAC-SHA1 de node:crypto + decodificador base32.
+// P2b (NO implementado): pedir el codigo al endpoint GAS TOTP. Su URL
+//   canonica v5 es NO SE; no se inventa el contrato. Verificar el endpoint
+//   antes de codificarlo; P2a es el camino primario.
+// NUNCA se registra un valor resuelto: ningun console.log imprime pasos ni
+// datos (auditoria 2026-12-07: los logs solo imprimen id/url/resumen), y las
+// plantillas de login no usan `extraer` sobre campos de credenciales.
+function base32Decodificar(texto) {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const limpio = String(texto).replace(/=+$/g, '').toUpperCase();
+  let bits = 0;
+  let valor = 0;
+  const bytes = [];
+  for (const ch of limpio) {
+    const idx = alfabeto.indexOf(ch);
+    if (idx === -1) throw new Error('semilla TOTP con caracteres fuera de base32');
+    valor = (valor << 5) | idx;
+    bits += 5;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((valor >> bits) & 0xff);
+    }
+  }
+  return Buffer.from(bytes);
+}
+
+function generarTotp(semillaBase32, cuando = Date.now()) {
+  const clave = base32Decodificar(semillaBase32);
+  const contador = Math.floor(cuando / 30000);
+  const buf = Buffer.alloc(8);
+  buf.writeBigUInt64BE(BigInt(contador));
+  const hmac = createHmac('sha1', clave).update(buf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const codigo =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+  return String(codigo % 1000000).padStart(6, '0');
+}
+
+function resolverTextoPaso(texto) {
+  if (typeof texto !== 'string') return texto;
+  const mSecreto = texto.match(/^\{\{secret:([A-Za-z0-9_]+)\}\}$/);
+  if (mSecreto) {
+    const valor = process.env[mSecreto[1]];
+    if (!valor) throw new Error(`secreto no configurado: ${mSecreto[1]}`);
+    return valor;
+  }
+  const mTotp = texto.match(/^\{\{totp:([A-Za-z0-9_]+)\}\}$/);
+  if (mTotp) {
+    const semilla = process.env[`MIU_TOTP_SEED_${mTotp[1].toUpperCase()}`];
+    if (!semilla) throw new Error(`sin semilla TOTP para: ${mTotp[1]}`);
+    return generarTotp(semilla);
+  }
+  return texto;
+}
+
 async function ejecutarPasos(page, tarea, datos, multimotor, comportamiento = null) {
   const pasos = tarea.pasos ?? [];
   for (const paso of pasos) {
@@ -574,12 +643,20 @@ async function ejecutarPasos(page, tarea, datos, multimotor, comportamiento = nu
       }
       case 'escribir': {
         await page.waitForSelector(paso.selector, { timeout: 15000 });
+        // Corredor C (P1/P2a): el texto puede ser {{secret:NOMBRE}} o
+        // {{totp:CUENTA}}; se resuelve en proceso y nunca se registra.
+        const textoResuelto = resolverTextoPaso(paso.texto);
         if (comportamiento) {
           // Escalón de patrones: tecleo humano (lognormal, sin fill).
-          await teclearHumano(page, comportamiento.cursor, paso.selector, paso.texto, comportamiento.tecleo, comportamiento.rng);
+          await teclearHumano(page, comportamiento.cursor, paso.selector, textoResuelto, comportamiento.tecleo, comportamiento.rng);
         } else {
-          await page.fill(paso.selector, paso.texto);
+          await page.fill(paso.selector, textoResuelto);
         }
+        break;
+      }
+      case 'modo': {
+        // Corredor C (P3): el modo se decide antes de lanzar el navegador;
+        // aqui el paso no hace nada (el Worker lo ignora igual).
         break;
       }
       case 'esperar': {
@@ -1162,9 +1239,23 @@ async function main() {
   let error = null;
   let estadoFinal = 'hecho';
 
+  // ---- Corredor C (P3): modo headed opcional en el camino normal ----
+  // Un paso {"accion":"modo","modo":"headed"} (o MIU_HEADED=1) lanza Chromium
+  // con ventana bajo Xvfb (reutiliza asegurarDisplay y ARGS_HEADED). Primer
+  // intento siempre headless; headed solo si la tarea lo pide tras un
+  // necesita_humano por desafio. Maximo 2 intentos por servicio y dia.
+  const pideHeaded =
+    (tarea.pasos ?? []).some((p) => p.accion === 'modo' && p.modo === 'headed') ||
+    process.env.MIU_HEADED === '1';
+
   let browser = null;
   try {
-    browser = await chromium.launch({ args: ARGS_LANZAMIENTO });
+    if (pideHeaded) {
+      if (!(await asegurarDisplay())) throw new Error('headed_sin_display');
+      browser = await chromium.launch({ headless: false, args: ARGS_HEADED });
+    } else {
+      browser = await chromium.launch({ args: ARGS_LANZAMIENTO });
+    }
     const context = await nuevoContexto(browser);
     const sesion = await cargarSesion(tarea.sitio);
     if (sesion && sesion.cookies) {
