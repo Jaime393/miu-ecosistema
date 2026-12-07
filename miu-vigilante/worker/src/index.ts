@@ -74,6 +74,44 @@
  * (~34 tandas, ~17 h). Límite de lectura relay_config subido a 1000
  * (las ~485 filas del filtro `or` rozaban el 500 anterior).
  *
+ * v3.4 (2026-12-07, frente F1.3, reordenador de pools por cuota): tras
+ * cada tanda, reordena los arrays de pool (groq_pool, cohere_pool,
+ * sambanova_pool, deepseek_pool) poniendo primero las claves con más
+ * cuota restante y las 401 confirmadas al final. NUNCA toca los valores,
+ * solo el orden. Señales, en este orden: (1) muerto confirmado (401 en
+ * tokens_estado o en la tanda) → al final; (2) 429 recientes: conteo de
+ * veredictos `rate_limit` del frente en los últimos 7 días (tabla
+ * veredictos_frente) + 429 de la propia tanda — más 429, más atrás;
+ * (3) cuota restante del proveedor donde el endpoint la expone gratis
+ * (OpenRouter GET /api/v1/auth/key devuelve usage/limit; la sonda ya
+ * llama a ese endpoint, así que la cuota se extrae de la misma
+ * respuesta sin llamada extra); (4) fallos_consecutivos; (5) orden
+ * actual (estable). Los pools de Canada (cohere, sambanova, deepseek)
+ * se reescriben EN SU FILA con CANADA_SECRET (el mismo permiso que ya
+ * escribe el cursor); groq_pool vive en Coord, donde el Worker solo
+ * tiene COORD_ANON de lectura, así que su orden se publica en una fila
+ * aditiva de Canada `pool_orden_groq_pool` y los consumidores pueden
+ * aplicarlo. Cada escritura se verifica por re-lectura: igualdad de
+ * CONJUNTOS antes/después (si un elemento se pierde o aparece uno
+ * nuevo, el reorden se marca fallido y queda en `errores`); si el
+ * orden calculado ya es el actual, no se escribe nada. Coste: +1
+ * lectura por tanda (rate_limit recientes) y, solo cuando el orden
+ * cambia, +1 escritura +1 re-lectura por pool (máx. ~9 subrequests
+ * extra, lejos del tope 50).
+ *
+ * v3.5 (2026-12-07, frente F3, vigilante sin ruido): los nombres con
+ * veredicto `muerto` en Canada tokens_estado NO se vuelven a probar. En
+ * cada tanda se lee tokens_estado (estado=eq.muerto, anon) y esos nombres
+ * se quitan de las unidades antes de sondear; las unidades que quedan sin
+ * nombres se descartan. El contador de fallos dejaba de ser informativo
+ * por re-pruebas: supa_sbp_fcdbe145 llegó a 23 fallos por re-sondeo del
+ * propio vigilante (E2, sin atribuir a ningún proyecto). La exclusión es
+ * DINÁMICA: si un veredicto cambia de `muerto` a otro estado, el nombre
+ * vuelve al sondeo solo. Si la lectura de muertos falla, se sondea todo
+ * (fail-open). El resumen de la tanda reporta excluidos_muertos (nombres)
+ * y unidades_antes_exclusion. Coste: +1 lectura por tanda (~23
+ * subrequests, lejos del tope 50).
+ *
  * REGLAS DURAS (skills miu_token_verifier + miu_llm_pool_probe):
  *  - NUNCA valores de claves en el código, en el repo, en gossip, en
  *    tokens_estado ni en los logs. Los valores viven solo en memoria
@@ -151,6 +189,7 @@ interface Veredicto {
   http: number | null;
   nota: string;
   latencia_ms: number | null;
+  cuota_restante?: number | null; // v3.4: solo OpenRouter, del /auth/key de la sonda
 }
 
 // ---- Cliente Supabase ----
@@ -257,6 +296,7 @@ async function leerTodoRelay(
     'clave.ilike.neon_conn_%',
     'clave.eq.sambanova_pool',
     'clave.eq.cohere_pool',
+    'clave.eq.deepseek_pool', // v3.4: el reordenador lo necesita en el mapa
   ].join(',');
   const r = await sbGet(env, base, anon, `relay_config?or=${encodeURIComponent(`(${ors})`)}&select=clave,valor&limit=1000`);
   if (!r.ok) throw new Error(`leer relay_config ${base}: HTTP ${r.status}`);
@@ -270,7 +310,31 @@ function comoTexto(v: unknown): string | null {
   return null;
 }
 
-async function cargarUnidades(env: Env): Promise<{ unidades: Unidad[]; cfkSinEmail: number }> {
+// v3.4: un pool es una fila de relay_config cuyo valor es un array JSON
+// de valores de clave. `proyecto` dice dónde vive la fila (y por tanto
+// si el Worker puede reescribirla: Canada sí, Coord no — ver
+// reordenarPools). `elementos` es el orden actual, solo en memoria.
+interface PoolFuente {
+  fila: string;
+  proyecto: 'canada' | 'coord';
+  proveedor: Proveedor;
+  elementos: string[];
+}
+
+function listaDePool(v: unknown): string[] | null {
+  let lista: unknown = v;
+  if (typeof lista === 'string') {
+    try {
+      lista = JSON.parse(lista);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(lista)) return null;
+  return lista.filter((el): el is string => typeof el === 'string');
+}
+
+async function cargarUnidades(env: Env): Promise<{ unidades: Unidad[]; cfkSinEmail: number; porValor: Map<string, Unidad>; pools: PoolFuente[]; excluidosMuertos: number; unidadesAntesExclusion: number }> {
   const porValor = new Map<string, Unidad>();
   let cfkSinEmail = 0;
 
@@ -521,12 +585,59 @@ async function cargarUnidades(env: Env): Promise<{ unidades: Unidad[]; cfkSinEma
   }
 
   // Orden determinista: proveedor, luego primer nombre. El cursor indexa esta lista.
-  const unidades = [...porValor.values()].sort((a, b) =>
+  const unidadesTodas = [...porValor.values()].sort((a, b) =>
     a.proveedor === b.proveedor
       ? a.nombres[0].localeCompare(b.nombres[0])
       : a.proveedor.localeCompare(b.proveedor),
   );
-  return { unidades, cfkSinEmail };
+
+  // ---- Exclusión de muertos consolidados (v3.5) ----
+  // Los nombres con veredicto `muerto` en tokens_estado no se sondean:
+  // su contador de fallos crecía en cada vuelta por re-pruebas del
+  // propio vigilante (p. ej. supa_sbp_fcdbe145, 23 fallos). La exclusión
+  // es DINÁMICA: se lee tokens_estado en cada tanda; si un veredicto
+  // cambia de `muerto`, el nombre vuelve al sondeo solo. Si la lectura
+  // falla, se sondea todo (fail-open). Solo se filtra la lista de
+  // sondeo; porValor queda intacto para el reordenador v3.4.
+  let muertos = new Set<string>();
+  try {
+    const rMuertos = await sbGet(env, env.CANADA_URL, env.CANADA_ANON, 'tokens_estado?select=clave&estado=eq.muerto&limit=1000');
+    if (rMuertos.ok) {
+      const filasMuertas = (await rMuertos.json()) as { clave: string }[];
+      for (const f of filasMuertas) muertos.add(f.clave);
+    }
+  } catch {
+    // fail-open: sin lista de muertos se sondea todo
+  }
+  let excluidosMuertos = 0;
+  const unidades: Unidad[] = [];
+  for (const u of unidadesTodas) {
+    const nombresVivos = u.nombres.filter((n) => !muertos.has(n));
+    excluidosMuertos += u.nombres.length - nombresVivos.length;
+    if (nombresVivos.length === 0) continue;
+    unidades.push({ ...u, nombres: nombresVivos });
+  }
+  const unidadesAntesExclusion = unidadesTodas.length;
+
+  // v3.4: pools que el reordenador ordena (ver reordenarPools). groq_pool
+  // vive en Coord (el Worker solo lo lee); cohere/sambanova/deepseek en
+  // Canada (con fallback a Coord si la fila falta allí). deepseek_pool
+  // no se sondea elemento a elemento (fuera de alcance en v3.3), pero
+  // sus valores duplican llm_deepseek_key* y el mapa porValor los cubre
+  // para puntuar; sin datos, el orden queda estable.
+  const pools: PoolFuente[] = [];
+  const groqPool = listaDePool(mapaCoord.get('groq_pool') ?? null);
+  if (groqPool) pools.push({ fila: 'groq_pool', proyecto: 'coord', proveedor: 'groq', elementos: groqPool });
+  for (const [fila, proveedor] of [
+    ['cohere_pool', 'cohere'],
+    ['sambanova_pool', 'sambanova'],
+    ['deepseek_pool', 'deepseek'],
+  ] as const) {
+    const lista = listaDePool(mapaCan.get(fila) ?? mapaCoord.get(fila) ?? null);
+    if (lista) pools.push({ fila, proyecto: (mapaCan.get(fila) != null ? 'canada' : 'coord') as 'canada' | 'coord', proveedor, elementos: lista });
+  }
+
+  return { unidades, cfkSinEmail, porValor, pools, excluidosMuertos, unidadesAntesExclusion };
 }
 
 // ---- Pruebas por proveedor (solo lectura, models/ o equivalente) ----
@@ -540,6 +651,7 @@ interface Prueba {
   esWaf: boolean; // 403 firmado por Cloudflare
   body: string | null; // primeros bytes de la respuesta (solo se lee; nunca se guarda)
   nota?: string; // veredicto forzado sin llamada (p. ej. pusher_json_invalido)
+  cuota_restante?: number | null; // OpenRouter: limit - usage de /auth/key (v3.4)
 }
 
 async function hmacSha256Hex(secret: string, message: string): Promise<string> {
@@ -716,7 +828,23 @@ async function probar(
         // arriba sin guardarlo. Un 403 de Groq desde la nube suele ser WAF.
         esWaf = proveedor === 'groq';
       }
-      return { http: r.status, latencia_ms: latencia, transporte: false, esWaf, body: texto.slice(0, 600) };
+      // v3.4: OpenRouter expone cuota en el mismo /auth/key de la sonda
+      // ({usage, limit}); se extrae sin llamada extra. Otros proveedores
+      // no exponen cuota por endpoint gratis: para ellos manda el 429.
+      let cuotaRestante: number | null = null;
+      if (proveedor === 'openrouter' && r.status === 200) {
+        try {
+          const b = JSON.parse(texto) as { data?: { usage?: unknown; limit?: unknown } };
+          const usage = b?.data?.usage;
+          const limit = b?.data?.limit;
+          if (typeof usage === 'number' && typeof limit === 'number' && limit > 0) {
+            cuotaRestante = Math.max(0, limit - usage);
+          }
+        } catch {
+          cuotaRestante = null;
+        }
+      }
+      return { http: r.status, latencia_ms: latencia, transporte: false, esWaf, body: texto.slice(0, 600), cuota_restante: cuotaRestante };
     } catch {
       if (intento === 0) continue; // 1 reintento solo por timeout/transporte
       return { http: null, latencia_ms: null, transporte: true, esWaf: false, body: null };
@@ -964,6 +1092,167 @@ async function escribirCursor(
   }
 }
 
+// ---- Reordenador de pools por cuota (v3.4, frente F1.3) ----
+
+// Tras cada tanda, reordena cada array de pool poniendo primero las
+// claves con más cuota restante y las 401 confirmadas al final. NUNCA
+// toca los valores, solo el orden. Regla leer-antes-de-escribir para
+// arrays (excepción vigente): leer → verificar que todos los elementos
+// viejos se preservan → escribir el nuevo orden → re-leer y comparar
+// conjuntos; si la re-lectura difiere, el reorden se marca fallido.
+//
+// Dónde vive el nuevo orden (decisión verificada en vivo 2026-12-07):
+// el Worker escribe en Canada relay_config con CANADA_SECRET (el mismo
+// permiso que ya escribe el cursor `vigilante_claves_cursor`), así que
+// los pools de Canada se reescriben EN SU FILA. groq_pool vive en
+// Coord, donde el Worker solo tiene COORD_ANON (lectura): su orden se
+// publica en una fila ADITIVA de Canada `pool_orden_groq_pool` (mismo
+// formato: array JSON de valores) y los consumidores pueden aplicarlo.
+// Nunca se escribe en Coord desde el Worker (no hay secreto Coord).
+//
+// Puntuación por elemento (valor → unidad porValor → sus nombres):
+//   muerto: algún nombre con estado 'muerto' en tokens_estado o
+//     'muerto' en la tanda → último grupo (401 confirmado).
+//   n429: 429 recientes (veredictos_frente rate_limit últimos 7 días,
+//     una fila por clave) + 429 de la propia tanda → más 429, más atrás.
+//   cuota: OpenRouter limit-usage de la sonda (null = desconocida,
+//     se trata como 0: detrás de las de cuota conocida positiva).
+//   fallos: máx. fallos_consecutivos de sus nombres.
+//   Estable: a igualdad de todo, conserva el orden actual.
+
+const DIAS_429 = 7;
+
+interface ResumenReorden {
+  pool: string;
+  proyecto: string;
+  elementos: number;
+  cambiado: boolean;
+  preservado: boolean;
+  destino: string; // 'fila_pool' | 'pool_orden_<fila>' | 'ninguno'
+  motivo: string; // 'orden_optimo' | 'reordenado' | 'sin_cambios' | 'verificacion_fallo' | 'escritura_fallo' | 'lectura_fallo'
+}
+
+async function leerRateLimitReciente(env: Env): Promise<Set<string>> {
+  const desde = new Date(Date.now() - DIAS_429 * 24 * 60 * 60 * 1000).toISOString();
+  const r = await sbGet(
+    env,
+    env.CANADA_URL,
+    env.CANADA_ANON,
+    `veredictos_frente?frente=eq.${FRENTE_VIGILANTE}&veredicto=eq.rate_limit&ts=gte.${encodeURIComponent(desde)}&select=clave&limit=1000`,
+  );
+  if (!r.ok) throw new Error(`leer rate_limit recientes: HTTP ${r.status}`);
+  const rows = (await r.json()) as { clave: string }[];
+  return new Set(rows.map((row) => row.clave));
+}
+
+function mismoConjunto(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
+
+async function reordenarPools(
+  env: Env,
+  args: {
+    porValor: Map<string, Unidad>;
+    pools: PoolFuente[];
+    prevEstados: Map<string, string>;
+    prevFallos: Map<string, number>;
+    veredictos: Veredicto[];
+    errores: string[];
+  },
+): Promise<ResumenReorden[]> {
+  const { porValor, pools, prevEstados, prevFallos, veredictos, errores } = args;
+  let rateReciente = new Set<string>();
+  try {
+    rateReciente = await leerRateLimitReciente(env);
+  } catch (e) {
+    // Sin historial 429 no se inventa nada: se puntúa solo con la tanda.
+    errores.push(`reorden: sin historial 429 (${String((e as Error)?.message ?? e).slice(0, 120)})`);
+  }
+
+  const veredictoPorNombre = new Map<string, Veredicto>();
+  for (const v of veredictos) veredictoPorNombre.set(v.clave, v);
+
+  const resumenes: ResumenReorden[] = [];
+  for (const pool of pools) {
+    const actual = pool.elementos;
+    const puntuados = actual.map((valor, idx) => {
+      const unidad = porValor.get(valor);
+      const nombres = unidad ? unidad.nombres : [];
+      const muerto =
+        nombres.some((n) => prevEstados.get(n) === 'muerto') ||
+        nombres.some((n) => veredictoPorNombre.get(n)?.estado === 'muerto');
+      let n429 = nombres.filter((n) => rateReciente.has(n)).length;
+      let cuota: number | null = null;
+      let fallos = 0;
+      for (const n of nombres) {
+        const v = veredictoPorNombre.get(n);
+        if (v && (v.nota === 'rate_limit_429' || v.nota === 'omitido_429')) n429++;
+        if (v && typeof v.cuota_restante === 'number') {
+          cuota = cuota === null ? v.cuota_restante : Math.min(cuota, v.cuota_restante);
+        }
+        fallos = Math.max(fallos, prevFallos.get(n) ?? 0);
+      }
+      return { valor, idx, muerto, n429, cuota, fallos };
+    });
+    const ordenados = [...puntuados].sort((a, b) => {
+      if (a.muerto !== b.muerto) return a.muerto ? 1 : -1;
+      if (a.n429 !== b.n429) return a.n429 - b.n429;
+      const qa = a.cuota ?? 0;
+      const qb = b.cuota ?? 0;
+      if (qa !== qb) return qb - qa;
+      if (a.fallos !== b.fallos) return a.fallos - b.fallos;
+      return a.idx - b.idx;
+    });
+    const nuevoOrden = ordenados.map((p) => p.valor);
+    const cambiado = JSON.stringify(nuevoOrden) !== JSON.stringify(actual);
+    if (!cambiado) {
+      resumenes.push({ pool: pool.fila, proyecto: pool.proyecto, elementos: actual.length, cambiado: false, preservado: true, destino: 'ninguno', motivo: 'orden_optimo' });
+      continue;
+    }
+
+    // Escritura: Canada → la fila del pool; Coord → fila aditiva
+    // pool_orden_<fila> en Canada (mismo formato, array JSON).
+    const destinoFila = pool.proyecto === 'canada' ? pool.fila : `pool_orden_${pool.fila}`;
+    const destino = pool.proyecto === 'canada' ? 'fila_pool' : `pool_orden_${pool.fila}`;
+    try {
+      const r = await sbWrite(env, 'relay_config?on_conflict=clave', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ clave: destinoFila, valor: JSON.stringify(nuevoOrden) }),
+      });
+      if (!r.ok) {
+        const detalle = await r.text().catch(() => '');
+        throw new Error(`escribir ${destinoFila}: HTTP ${r.status} ${detalle.slice(0, 120)}`);
+      }
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e).slice(0, 200);
+      errores.push(`reorden ${pool.fila}: ${msg}`);
+      resumenes.push({ pool: pool.fila, proyecto: pool.proyecto, elementos: actual.length, cambiado: true, preservado: false, destino, motivo: 'escritura_fallo' });
+      continue;
+    }
+
+    // Re-lectura de verificación: conjunto preservado + orden aplicado.
+    try {
+      const releido = await leerFilaRelay(env, env.CANADA_URL, env.CANADA_ANON, destinoFila);
+      const lista = listaDePool(releido);
+      const preservado = lista !== null && mismoConjunto(lista, actual);
+      const ordenAplicado = lista !== null && JSON.stringify(lista) === JSON.stringify(nuevoOrden);
+      if (!preservado || !ordenAplicado) {
+        errores.push(`reorden ${pool.fila}: re-lectura no coincide (preservado=${preservado}, orden=${ordenAplicado})`);
+      }
+      resumenes.push({ pool: pool.fila, proyecto: pool.proyecto, elementos: actual.length, cambiado: true, preservado: preservado && ordenAplicado, destino, motivo: preservado && ordenAplicado ? 'reordenado' : 'verificacion_fallo' });
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e).slice(0, 200);
+      errores.push(`reorden ${pool.fila}: re-lectura fallo: ${msg}`);
+      resumenes.push({ pool: pool.fila, proyecto: pool.proyecto, elementos: actual.length, cambiado: true, preservado: false, destino, motivo: 'lectura_fallo' });
+    }
+  }
+  return resumenes;
+}
+
 // ---- Una tanda ----
 
 interface ResumenTanda {
@@ -982,6 +1271,9 @@ interface ResumenTanda {
   vuelta_completa: boolean;
   cfk_sin_email: number;
   veredictos_frente_escritos: number;
+  excluidos_muertos: number;
+  unidades_antes_exclusion: number;
+  reorden_pools: ResumenReorden[];
   errores: string[];
 }
 
@@ -990,7 +1282,7 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
   const corridaId = `vigilante-${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;
   const errores: string[] = [];
 
-  const { unidades, cfkSinEmail } = await cargarUnidades(env);
+  const { unidades, cfkSinEmail, porValor, pools, excluidosMuertos, unidadesAntesExclusion } = await cargarUnidades(env);
 
   // Cursor: índice de la siguiente unidad a probar.
   // OJO: relay_config.valor es TEXT: el JSON vuelve como cadena, no objeto.
@@ -1013,13 +1305,18 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     indice = 0;
   }
 
-  // Fallos consecutivos previos (para no perder la cuenta).
+  // Fallos consecutivos previos (para no perder la cuenta) + estado
+  // previo (para el reordenador: las 401 confirmadas van al final).
   const prevFallos = new Map<string, number>();
+  const prevEstados = new Map<string, string>();
   try {
-    const r = await sbGet(env, env.CANADA_URL, env.CANADA_ANON, 'tokens_estado?select=clave,fallos_consecutivos&limit=1000');
+    const r = await sbGet(env, env.CANADA_URL, env.CANADA_ANON, 'tokens_estado?select=clave,estado,fallos_consecutivos&limit=1000');
     if (r.ok) {
-      const rows = (await r.json()) as { clave: string; fallos_consecutivos: number }[];
-      for (const row of rows) prevFallos.set(row.clave, row.fallos_consecutivos ?? 0);
+      const rows = (await r.json()) as { clave: string; estado: string; fallos_consecutivos: number }[];
+      for (const row of rows) {
+        prevFallos.set(row.clave, row.fallos_consecutivos ?? 0);
+        if (row.estado) prevEstados.set(row.clave, row.estado);
+      }
     }
   } catch {
     // sin prev: se empieza de 0
@@ -1040,7 +1337,7 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     if (bloqueados429.has(u.proveedor)) {
       // Proveedor con 429 en esta tanda: se salta, sin gastar llamada.
       for (const nombre of u.nombres) {
-        veredictos.push({ clave: nombre, tipo: u.proveedor, estado: 'sin_veredicto', http: null, nota: 'omitido_429', latencia_ms: null });
+        veredictos.push({ clave: nombre, tipo: u.proveedor, estado: 'sin_veredicto', http: null, nota: 'omitido_429', latencia_ms: null, cuota_restante: null });
       }
       procesadas++;
       continue;
@@ -1053,7 +1350,7 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
       pp.probadas += u.nombres.length;
       pp.sin_veredicto += u.nombres.length;
       for (const nombre of u.nombres) {
-        veredictos.push({ clave: nombre, tipo: u.proveedor, estado: 'sin_veredicto', http: null, nota: 'sin_verificador', latencia_ms: null });
+        veredictos.push({ clave: nombre, tipo: u.proveedor, estado: 'sin_veredicto', http: null, nota: 'sin_verificador', latencia_ms: null, cuota_restante: null });
       }
       procesadas++;
       continue;
@@ -1076,7 +1373,7 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     else pp.sin_veredicto += u.nombres.length;
 
     for (const nombre of u.nombres) {
-      veredictos.push({ clave: nombre, tipo: u.proveedor, estado: c.estado, http: p.http, nota: c.nota, latencia_ms: p.latencia_ms });
+      veredictos.push({ clave: nombre, tipo: u.proveedor, estado: c.estado, http: p.http, nota: c.nota, latencia_ms: p.latencia_ms, cuota_restante: p.cuota_restante ?? null });
     }
     procesadas++;
 
@@ -1102,6 +1399,19 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     console.error('miu-vigilante veredictos_frente:', msg);
   }
 
+  // Reordenador de pools por cuota (v3.4, frente F1.3): best-effort
+  // como la escritura doble — si falla, el error va a `errores` y la
+  // ronda SIGUE (gossip y cursor se escriben igual). El resumen lleva
+  // `reorden_pools` con un renglón por pool (conteos, nunca valores).
+  let reordenResumen: ResumenReorden[] = [];
+  try {
+    reordenResumen = await reordenarPools(env, { porValor, pools, prevEstados, prevFallos, veredictos, errores });
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e).slice(0, 200);
+    errores.push(`reorden: ${msg}`);
+    console.error('miu-vigilante reorden_pools:', msg);
+  }
+
   const vivos = veredictos.filter((v) => v.estado === 'vivo').length;
   const muertos = veredictos.filter((v) => v.estado === 'muerto').length;
   const sinVeredicto = veredictos.filter((v) => v.estado === 'sin_veredicto').length;
@@ -1122,6 +1432,9 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     vuelta_completa: vueltaCompleta,
     cfk_sin_email: cfkSinEmail,
     veredictos_frente_escritos: veredictosFrenteEscritos,
+    excluidos_muertos: excluidosMuertos,
+    unidades_antes_exclusion: unidadesAntesExclusion,
+    reorden_pools: reordenResumen,
     errores,
     ts: new Date().toISOString(),
   };
@@ -1150,6 +1463,8 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
         sin_veredicto: sinVeredicto,
         muertos_nombres: muertosNombres,
         por_proveedor: porProveedor,
+        excluidos_muertos: excluidosMuertos,
+        unidades_antes_exclusion: unidadesAntesExclusion,
         ts: new Date().toISOString(),
       }, 'vigilante_claves_ultima');
     }
@@ -1173,6 +1488,9 @@ async function ejecutarTanda(env: Env): Promise<ResumenTanda> {
     vuelta_completa: vueltaCompleta,
     cfk_sin_email: cfkSinEmail,
     veredictos_frente_escritos: veredictosFrenteEscritos,
+    excluidos_muertos: excluidosMuertos,
+    unidades_antes_exclusion: unidadesAntesExclusion,
+    reorden_pools: reordenResumen,
     errores,
   };
 }
@@ -1205,7 +1523,7 @@ export default {
       } catch {
         ultima = null;
       }
-      return json({ ok: true, nodo: 'miu-vigilante', ultima_vuelta: ultima });
+      return json({ ok: true, nodo: 'miu-vigilante', version: '3.4', ultima_vuelta: ultima });
     }
 
     if (url.pathname === '/correr' && (request.method === 'GET' || request.method === 'POST')) {
