@@ -50,4 +50,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.MIU_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.MIU_SUPABASE_SECRET_KEY }}
           TAREA_ID: ${{ inputs.tarea_id }}
+          MIU_GOOGLE_PASSWORD: ${{ secrets.MIU_GOOGLE_PASSWORD }}
+          MIU_SUPABASE_PASSWORD: ${{ secrets.MIU_SUPABASE_PASSWORD }}
+          MIU_HF_PASSWORD: ${{ secrets.MIU_HF_PASSWORD }}
+          MIU_TOTP_SEED_JAIMEPVICENTE: ${{ secrets.MIU_TOTP_SEED_JAIMEPVICENTE }}
         run: node miu-navegador/runner/run.mjs
