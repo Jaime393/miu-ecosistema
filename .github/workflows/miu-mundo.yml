@@ -1,0 +1,34 @@
+# miu-mundo: ingesta horaria de senales del mundo a TiDB (L1E, 2026-12-07).
+# Fuentes publicas sin clave: USGS (sismos), NOAA SWPC (Kp), Open-Meteo
+# (clima Lima), GBIF (conteos). Destino: TiDB Serverless, base miu_mundo,
+# cluster miu-jaimepvicente. La clave TiDB se lee en proceso desde Canada
+# relay_config (tidb_conn_jaimepvicente) con CANADA_ANON; nunca es secreto
+# de GitHub. Cada corrida escribe filas fechadas en TiDB + parte en
+# miu_tareas + evento gossip miu_mundo_parte; los cruces de umbral
+# (sismo M>=5, Kp>=5) van como eventos gossip miu_mundo_cruce.
+# El scheduler de Actions no dispara de forma fiable en este repo: el
+# disparo lo hace el job pg_cron 292 'gh-dispatch-miu-mundo-1h'
+# (CALL fn_dispatch_github_workflow('miu-mundo.yml', NULL), '19 * * * *').
+# Preparado por L1E el 2026-12-07 (tanda de crecimiento).
+# CREAR POR LA WEB UI (la App del conector no puede crear .github/workflows/).
+name: miu-mundo
+on:
+  schedule:
+    - cron: '19 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ingestar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ingestar senales del mundo a TiDB
+        run: |
+          pip install -q pymysql requests
+          python .github/scripts/ingestar_senales.py
+        env:
+          CANADA_ANON: ${{ secrets.CANADA_ANON }}
