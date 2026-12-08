@@ -1,13 +1,28 @@
 # miu-navegador — workflow de GitHub Actions + Playwright (vía B, respaldo)
-# Ubicación final: .github/workflows/navegador.yml (raíz de miu-ecosistema)
+# v2.6-multihogar (2026-12-08, aplicado; MIU_PROXY_SERVER como secreto)
+# Ubicación en el repo: .github/workflows/navegador.yml (raíz de miu-ecosistema)
 # Corre cada 15 min y toma la tarea pendiente más antigua de tareas_navegador
-# (Supabase Canada), la ejecuta en Chromium real y escribe el resultado.
+# del primer hogar con pendientes (orden de drenaje: Coord → Dieguito →
+# Cipher → T1), la ejecuta en Chromium real y escribe el resultado en ese
+# mismo hogar. Si un hogar cae, la corrida pasa al siguiente; la tarea vive
+# entera en el hogar donde se tomó.
 #
 # SECRETOS NECESARIOS (GitHub → Settings → Secrets and variables → Actions):
-#   MIU_SUPABASE_URL         — https://fxmupxpwzzxnjcscpyuw.supabase.co
-#   MIU_SUPABASE_SECRET_KEY  — clave secreta de Canada (sb_secret_)
+#   MIU_SUPABASE_URLS        — URLs Supabase coma-separadas, MISMO orden que
+#                              las claves (p. ej. Coord, Dieguito, Cipher)
+#   MIU_SUPABASE_SECRET_KEYS — service keys coma-separadas, mismo orden
+#   MIU_SUPABASE_URL         — legado (un solo hogar); se mantiene para
+#                              rollback del runner a v2.5
+#   MIU_SUPABASE_SECRET_KEY  — legado (un solo hogar)
+#   MIU_PROXY_SERVER         — proxy para Playwright con credenciales
+#                              (usuario/clave en la URL); vacío = sin proxy
+# VARIABLES (opcional, Settings → Secrets and variables → Actions → Variables):
+#   NAVEGADOR_ANON_CLAVE     — fila de relay_config con la anon key del hogar
+#                              (defecto: self_anon; Coord ya la tiene)
 # NUNCA se escriben credenciales en este archivo ni en el repo.
 # Si aparece CAPTCHA, la tarea pasa a necesita_humano (no se resuelve).
+# APLICACIÓN: el conector de GitHub NO puede escribir workflows (403);
+# editar a mano en la web de GitHub (ver el informe de aplicación).
 
 name: miu-navegador
 
@@ -47,11 +62,11 @@ jobs:
 
       - name: Ejecutar tarea de navegador
         env:
+          SUPABASE_URLS: ${{ secrets.MIU_SUPABASE_URLS }}
+          SUPABASE_SECRET_KEYS: ${{ secrets.MIU_SUPABASE_SECRET_KEYS }}
           SUPABASE_URL: ${{ secrets.MIU_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.MIU_SUPABASE_SECRET_KEY }}
+          NAVEGADOR_ANON_CLAVE: ${{ vars.NAVEGADOR_ANON_CLAVE }}
+          MIU_PROXY_SERVER: ${{ secrets.MIU_PROXY_SERVER }}
           TAREA_ID: ${{ inputs.tarea_id }}
-          MIU_GOOGLE_PASSWORD: ${{ secrets.MIU_GOOGLE_PASSWORD }}
-          MIU_SUPABASE_PASSWORD: ${{ secrets.MIU_SUPABASE_PASSWORD }}
-          MIU_HF_PASSWORD: ${{ secrets.MIU_HF_PASSWORD }}
-          MIU_TOTP_SEED_JAIMEPVICENTE: ${{ secrets.MIU_TOTP_SEED_JAIMEPVICENTE }}
         run: node miu-navegador/runner/run.mjs
