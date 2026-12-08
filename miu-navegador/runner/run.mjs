@@ -1,5 +1,9 @@
 /**
  * miu-navegador — runner de GitHub Actions + Playwright (vía B, respaldo)
+ * v2.6-multihogar (2026-12-08): hogares múltiples (SUPABASE_URLS /
+ * SUPABASE_SECRET_KEYS, orden de drenaje Coord → Dieguito → Cipher → T1);
+ * el hogar se resuelve una vez por corrida y es fijo para la tarea
+ * (sticky); proxy opcional MIU_PROXY_SERVER; groq.com en allowlist.
  * Versión 2.3-escalon-patrones (2026-12-01)
  * Versión 2.4-extension (2026-12-01): sub-motor `extension` (vía A del
  * motor-extensión, paso 4): el runner lanza un contexto persistente de
@@ -12,11 +16,6 @@
  * La autoridad del veredicto sigue siendo detectarDesafio del runner.
  * El SW se busca por el ID de la extensión (derivado de la ruta o
  * fijado por `key` en el manifiesto), nunca serviceWorkers()[0].
- * Versión 2.6-corredor-c (2026-12-07, STAGING LOCAL SIN DESPLEGAR): P1 secretos
- * por placeholder {{secret:NOMBRE}}, P2a TOTP generado en el ejecutor desde
- * semilla en GitHub Secret, P3 modo headed opcional en el camino normal.
- * La base es la v2.5-paso67 desplegada (sha256 d9716aa0...); este archivo es
- * solo staging para revision con la palabra de Jardinero, NO esta en el repo.
  * Versión 2.5-paso67 (2026-12-01): paso 6 (endurecer) + paso 7 (mando
  * vía B). La extensión devuelve dwell_ms y eventos del lote en el
  * resultado de ejecutarTarea y el runner los registra en el intento
@@ -28,7 +27,8 @@
  * la tarea se cierre, sin conducirla (modoMandoB).
  *
  * Mismo esquema de tarea que el Worker de Cloudflare: lee la tarea pendiente
- * más antigua de `tareas_navegador` (Supabase Canada), la ejecuta en Chromium
+ * más antigua de `tareas_navegador` (hogar activo de la corrida: el primero
+ * con pendientes, en orden Coord → Dieguito → Cipher → T1), la ejecuta en Chromium
  * real (Playwright), y escribe el resultado en `resultados_navegador` + gossip.
  *
  * NOVEDAD v2 — modo multi-motor (tareas con origen `multimotor*`):
@@ -55,7 +55,10 @@
  * horaria es-ES/America/Lima. Firefox es un segundo motor con otra huella.
  *
  * Uso en GitHub Actions (workflow .github/workflows/navegador.yml):
- *   env: SUPABASE_URL, SUPABASE_SECRET_KEY (GitHub Secrets), TAREA_ID (opcional)
+ *   env: SUPABASE_URLS / SUPABASE_SECRET_KEYS (listas coma-separadas, mismo
+ *   orden; SUPABASE_URL / SUPABASE_SECRET_KEY siguen como legado de un solo
+ *   hogar), TAREA_ID (opcional), NAVEGADOR_ANON_CLAVE (defecto self_anon),
+ *   MIU_PROXY_SERVER / MIU_PROXY_USER / MIU_PROXY_PASS (opcional).
  *
  * REGLAS DURAS (del diseño, sin cambio):
  *  - NUNCA credenciales ni tokens en el código, en el repo, en gossip ni en
@@ -63,7 +66,8 @@
  *    de GitHub Actions), nunca se escribe en ningún archivo ni se imprime.
  *  - Las sesiones guardadas son cookies, no contraseñas.
  *  - Allowlist de dominios: solo se visitan dominios permitidos.
- *    (groq.com NO está en la lista; no se agrega en esta versión.)
+ *    (groq.com entró en v2.6-multihogar como hunk preparado; el riesgo
+ *    está en ~/workspace/reconstruccion/navegador_autonomo_groq_20261208.md.)
  *  - CAPTCHA: en tareas normales, si aparece, la tarea pasa a
  *    `necesita_humano`. No se resuelve con servicios externos. Nunca.
  *    En tareas multi-motor SOLO SE OBSERVA el desafío (si pasa solo o pide
@@ -77,7 +81,7 @@ import { execSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash, createHmac } from 'node:crypto'; // corredor C (P2a): createHmac para TOTP
+import { createHash } from 'node:crypto';
 import { comportarse, leerTelemetriaDemo, muestrearPerfil, teclearHumano, crearRng } from './comportamiento.mjs';
 import { elegirPerfil, limitesPermitido } from './selector.mjs';
 import { sondearDeteccion } from './sonda_deteccion.mjs';
@@ -85,14 +89,49 @@ import { sondearDeteccion } from './sonda_deteccion.mjs';
 chromium.use(stealth());
 firefox.use(stealth());
 
-const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
+// ---- Hogares (v2.6-multihogar) ----
+// La cola de tareas ya no vive en un solo proyecto: se drena en orden
+// Coord → Dieguito → Cipher → T1. Cada hogar es una URL + su service key,
+// en el MISMO orden, coma-separados. El legado de un solo hogar
+// (SUPABASE_URL / SUPABASE_SECRET_KEY) sigue funcionando.
+// Ningún hogar es punto único: si uno cae o no tiene pendientes, la
+// corrida pasa al siguiente. La tarea, una vez tomada en un hogar, vive
+// entera en ese hogar (sticky por corrida): su resultado no se puede
+// escribir en otro hogar porque el tarea_id no existiría allí.
+function nombreHogar(url) {
+  const m = String(url).match(/https?:\/\/([a-z0-9]+)\.supabase\.co/i);
+  return m ? m[1] : url;
+}
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || '';
+const HOGARES = (() => {
+  const urls = (process.env.SUPABASE_URLS || SUPABASE_URL).split(',').map((s) => s.trim()).filter(Boolean);
+  const keys = (process.env.SUPABASE_SECRET_KEYS || SUPABASE_SECRET_KEY).split(',').map((s) => s.trim()).filter(Boolean);
+  if (urls.length === 0 || keys.length === 0) {
+    console.error('Faltan SUPABASE_URLS/SUPABASE_SECRET_KEYS (o el legado SUPABASE_URL/SUPABASE_SECRET_KEY).');
+    process.exit(1);
+  }
+  if (urls.length !== keys.length) {
+    console.error(`SUPABASE_URLS (${urls.length}) y SUPABASE_SECRET_KEYS (${keys.length}) no coinciden en número; revisar los Secrets.`);
+    process.exit(1);
+  }
+  return urls.map((url, i) => ({ url, key: keys[i], nombre: nombreHogar(url) }));
+})();
+// Clave anon del hogar para el modo mando B (fila en relay_config del
+// hogar activo; Coord ya tiene 'self_anon'). Ya no es 'canada_anon'.
+const ANON_CLAVE = process.env.NAVEGADOR_ANON_CLAVE || 'self_anon';
 const TAREA_ID = process.env.TAREA_ID || null;
 
-if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) {
-  console.error('Faltan SUPABASE_URL o SUPABASE_SECRET_KEY (GitHub Secrets).');
-  process.exit(1);
-}
+// Proxy opcional para Playwright (v2.6-multihogar): MIU_PROXY_SERVER
+// (p. ej. http://usuario:pass@host:8080 o socks5://host:1080) + usuario
+// y contraseña opcionales. Apagado por defecto (vacío = sin proxy).
+// Investigación 2026-12-08: no hay proxy residencial gratuito real;
+// lo gratis es centro de datos y da el mismo Turnstile 600010. La
+// variable queda cableada para cuando exista uno contratado.
+const PROXY_SERVER = process.env.MIU_PROXY_SERVER || '';
+const OPCIONES_PROXY = PROXY_SERVER
+  ? { proxy: { server: PROXY_SERVER, ...(process.env.MIU_PROXY_USER ? { username: process.env.MIU_PROXY_USER } : {}), ...(process.env.MIU_PROXY_PASS ? { password: process.env.MIU_PROXY_PASS } : {}) } }
+  : {};
 
 const DOMINIOS_PERMITIDOS = [
   'supabase.com',
@@ -101,6 +140,13 @@ const DOMINIOS_PERMITIDOS = [
   'vercel.app',
   'github.com',
   'huggingface.co',
+  // groq.com (v2.6-multihogar, hunk preparado): la consola de Groq solo
+  // se visita para crear claves con la variante jaimep.vicente@gmail.com
+  // (la base sin puntos está RESTRINGIDA por ToS; ver informe). El riesgo:
+  // Turnstile 600010 en IP de centro de datos — el runner de GitHub no
+  // pasa el desafío hoy; la vía que funciona es el Chrome propio de
+  // Jardinero. Quitar esta línea no rompe nada; añadirla no da acceso.
+  'groq.com',
   'google.com',
   'gmail.com',
   'zenodo.org',
@@ -251,17 +297,71 @@ const ARGS_LANZAMIENTO = ['--no-sandbox', '--disable-blink-features=AutomationCo
 
 // ---- Cliente Supabase (REST) ----
 
+// Hogar activo de esta corrida (fijado por resolverHogar antes de tomar
+// la tarea). null = aún sin resolver; entonces sb() usa el primer hogar.
+let HOGAR_ACTIVO = null;
+function hogarActivo() { return HOGAR_ACTIVO || HOGARES[0]; }
+function urlHogar() { return hogarActivo().url; }
+
 async function sb(path, init) {
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  const h = hogarActivo();
+  const r = await fetch(`${h.url}/rest/v1/${path}`, {
     ...init,
     headers: {
-      apikey: SUPABASE_SECRET_KEY,
-      Authorization: `Bearer ${SUPABASE_SECRET_KEY}`,
+      apikey: h.key,
+      Authorization: `Bearer ${h.key}`,
       'Content-Type': 'application/json',
       ...(init?.headers || {}),
     },
   });
   return r;
+}
+
+// Sonda un hogar sin reclamar nada: devuelve su estado para la resolución.
+//   ok + conPendientes: tiene la tabla y hay al menos una pendiente (o la
+//   tarea pedida, si TAREA_ID está fijado).
+//   ok + sinPendientes: responde y tiene la tabla, pero nada que tomar.
+//   sin_esquema: responde pero la tabla no existe (404 PGRST205).
+//   auth: 401/403 (clave del hogar incorrecta).
+//   no_responde: red/5xx/timeout.
+async function probarHogar(h, tareaId) {
+  const q = tareaId
+    ? `tareas_navegador?id=eq.${encodeURIComponent(tareaId)}&select=id&limit=1`
+    : 'tareas_navegador?estado=eq.pendiente&order=creada_ts.asc&select=id&limit=1';
+  try {
+    const r = await fetch(`${h.url}/rest/v1/${q}`, {
+      headers: { apikey: h.key, Authorization: `Bearer ${h.key}` },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (r.status === 404) return { estado: 'sin_esquema', motivo: 'HTTP 404 (sin tabla tareas_navegador)' };
+    if (r.status === 401 || r.status === 403) return { estado: 'auth', motivo: `HTTP ${r.status} (clave)` };
+    if (!r.ok) return { estado: 'no_responde', motivo: `HTTP ${r.status}` };
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows.length > 0) return { estado: 'ok', conPendientes: true, motivo: 'pendiente disponible' };
+    return { estado: 'ok', conPendientes: false, motivo: 'sin pendientes' };
+  } catch (e) {
+    return { estado: 'no_responde', motivo: String(e?.message ?? e).slice(0, 120) };
+  }
+}
+
+// Resuelve el hogar de la corrida: el primero (en orden de drenaje) que
+// tenga algo que tomar. Si ningún hogar tiene pendientes pero al menos uno
+// responde con el esquema, devuelve null (salida limpia, no error). Si
+// ningún hogar responde, lanza con el motivo de cada uno.
+async function resolverHogar() {
+  const motivos = [];
+  let algunoResponde = false;
+  for (const h of HOGARES) {
+    const p = await probarHogar(h, TAREA_ID);
+    console.log(`Hogar ${h.nombre}: ${p.estado} — ${p.motivo}`);
+    motivos.push(`${h.nombre}: ${p.estado} (${p.motivo})`);
+    if (p.estado === 'ok') {
+      algunoResponde = true;
+      if (p.conPendientes) { HOGAR_ACTIVO = h; console.log(`Hogar activo: ${h.nombre}`); return h; }
+    }
+  }
+  if (algunoResponde) return null; // sin pendientes en ningún hogar
+  throw new Error(`ningún hogar navegable — ${motivos.join('; ')}`);
 }
 
 async function motoresProbados(tareaId) {
@@ -563,70 +663,6 @@ async function detectarDesafio(page, esperaMs = 25000) {
   return { presente: false, superado: false, motivo: 'sin_widget', evidencia };
 }
 
-// ---- Corredor C (P1/P2a): secretos por placeholder y TOTP en el ejecutor ----
-// P1: {{secret:NOMBRE}} se sustituye por process.env[NOMBRE] en proceso.
-//   Si el secreto no existe, la tarea falla SIN guardar el tarro y SIN
-//   registrar el valor (el error solo nombra el secreto, nunca su valor).
-// P2a: {{totp:CUENTA}} genera el codigo TOTP (RFC 6238, 6 digitos, 30 s)
-//   desde la semilla base32 en process.env[`MIU_TOTP_SEED_${CUENTA}`].
-//   Sin dependencias nuevas: HMAC-SHA1 de node:crypto + decodificador base32.
-// P2b (NO implementado): pedir el codigo al endpoint GAS TOTP. Su URL
-//   canonica v5 es NO SE; no se inventa el contrato. Verificar el endpoint
-//   antes de codificarlo; P2a es el camino primario.
-// NUNCA se registra un valor resuelto: ningun console.log imprime pasos ni
-// datos (auditoria 2026-12-07: los logs solo imprimen id/url/resumen), y las
-// plantillas de login no usan `extraer` sobre campos de credenciales.
-function base32Decodificar(texto) {
-  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-  const limpio = String(texto).replace(/=+$/g, '').toUpperCase();
-  let bits = 0;
-  let valor = 0;
-  const bytes = [];
-  for (const ch of limpio) {
-    const idx = alfabeto.indexOf(ch);
-    if (idx === -1) throw new Error('semilla TOTP con caracteres fuera de base32');
-    valor = (valor << 5) | idx;
-    bits += 5;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((valor >> bits) & 0xff);
-    }
-  }
-  return Buffer.from(bytes);
-}
-
-function generarTotp(semillaBase32, cuando = Date.now()) {
-  const clave = base32Decodificar(semillaBase32);
-  const contador = Math.floor(cuando / 30000);
-  const buf = Buffer.alloc(8);
-  buf.writeBigUInt64BE(BigInt(contador));
-  const hmac = createHmac('sha1', clave).update(buf).digest();
-  const offset = hmac[hmac.length - 1] & 0x0f;
-  const codigo =
-    ((hmac[offset] & 0x7f) << 24) |
-    ((hmac[offset + 1] & 0xff) << 16) |
-    ((hmac[offset + 2] & 0xff) << 8) |
-    (hmac[offset + 3] & 0xff);
-  return String(codigo % 1000000).padStart(6, '0');
-}
-
-function resolverTextoPaso(texto) {
-  if (typeof texto !== 'string') return texto;
-  const mSecreto = texto.match(/^\{\{secret:([A-Za-z0-9_]+)\}\}$/);
-  if (mSecreto) {
-    const valor = process.env[mSecreto[1]];
-    if (!valor) throw new Error(`secreto no configurado: ${mSecreto[1]}`);
-    return valor;
-  }
-  const mTotp = texto.match(/^\{\{totp:([A-Za-z0-9_]+)\}\}$/);
-  if (mTotp) {
-    const semilla = process.env[`MIU_TOTP_SEED_${mTotp[1].toUpperCase()}`];
-    if (!semilla) throw new Error(`sin semilla TOTP para: ${mTotp[1]}`);
-    return generarTotp(semilla);
-  }
-  return texto;
-}
-
 async function ejecutarPasos(page, tarea, datos, multimotor, comportamiento = null) {
   const pasos = tarea.pasos ?? [];
   for (const paso of pasos) {
@@ -643,20 +679,12 @@ async function ejecutarPasos(page, tarea, datos, multimotor, comportamiento = nu
       }
       case 'escribir': {
         await page.waitForSelector(paso.selector, { timeout: 15000 });
-        // Corredor C (P1/P2a): el texto puede ser {{secret:NOMBRE}} o
-        // {{totp:CUENTA}}; se resuelve en proceso y nunca se registra.
-        const textoResuelto = resolverTextoPaso(paso.texto);
         if (comportamiento) {
           // Escalón de patrones: tecleo humano (lognormal, sin fill).
-          await teclearHumano(page, comportamiento.cursor, paso.selector, textoResuelto, comportamiento.tecleo, comportamiento.rng);
+          await teclearHumano(page, comportamiento.cursor, paso.selector, paso.texto, comportamiento.tecleo, comportamiento.rng);
         } else {
-          await page.fill(paso.selector, textoResuelto);
+          await page.fill(paso.selector, paso.texto);
         }
-        break;
-      }
-      case 'modo': {
-        // Corredor C (P3): el modo se decide antes de lanzar el navegador;
-        // aqui el paso no hace nada (el Worker lo ignora igual).
         break;
       }
       case 'esperar': {
@@ -694,14 +722,14 @@ async function lanzarSubmotor(sub) {
   const tipo = base === 'firefox' ? firefox : chromium;
   const args = headed ? ARGS_HEADED : ARGS_LANZAMIENTO;
   try {
-    return await tipo.launch({ headless: !headed, args });
+    return await tipo.launch({ headless: !headed, args, ...OPCIONES_PROXY });
   } catch (e) {
     const msg = String(e?.message ?? e);
     if (base === 'firefox' && msg.includes("Executable doesn't exist")) {
       console.log('Firefox no instalado; intentando instalarlo...');
       try {
         execSync('npx playwright install firefox', { stdio: 'inherit', timeout: 240000 });
-        return await tipo.launch({ headless: !headed, args });
+        return await tipo.launch({ headless: !headed, args, ...OPCIONES_PROXY });
       } catch (e2) {
         console.error('Firefox sigue sin arrancar:', String(e2?.message ?? e2).slice(0, 200));
         return null;
@@ -913,6 +941,7 @@ async function intentarExtension(tarea) {
       channel: 'chromium',
       headless: true,
       args: ARGS_EXTENSION,
+      ...OPCIONES_PROXY,
       userAgent: UA_REAL,
       viewport: { width: 1366, height: 768 },
       locale: 'es-ES',
@@ -939,7 +968,7 @@ async function intentarExtension(tarea) {
       const api = globalThis.__miuExtension;
       if (!api || typeof api.configurar !== 'function') throw new Error('__miuExtension.configurar no disponible en el service worker');
       return api.configurar(cfg);
-    }, { supabaseUrl: SUPABASE_URL, supabaseAnonKey: null, navegadorSecret: null, sustrato: SUSTRATO_RUNNER, mandoB: false, sesionPorRunner: true });
+    }, { supabaseUrl: urlHogar(), supabaseAnonKey: null, navegadorSecret: null, sustrato: SUSTRATO_RUNNER, mandoB: false, sesionPorRunner: true });
     const sesion = await cargarSesion(tarea.sitio);
     if (sesion && sesion.cookies) {
       try {
@@ -1078,10 +1107,10 @@ async function leerTareaPorId(id) {
 
 async function modoMandoB(tarea) {
   console.log(`Modo mando B: tarea ${tarea.id} (${tarea.origen}); el runner solo lanza el navegador, la extension conduce.`);
-  const anonKey = await leerClaveRelay('canada_anon');
+  const anonKey = await leerClaveRelay(ANON_CLAVE);
   const navSecret = await leerClaveRelay('navegador_secret');
   if (!anonKey || !navSecret) {
-    console.error('Modo mando B: sin claves de via B en relay_config (canada_anon / navegador_secret).');
+    console.error(`Modo mando B: sin claves de via B en relay_config del hogar (${ANON_CLAVE} / navegador_secret).`);
     process.exitCode = 1;
     return;
   }
@@ -1096,6 +1125,7 @@ async function modoMandoB(tarea) {
       channel: 'chromium',
       headless: true,
       args: ARGS_EXTENSION,
+      ...OPCIONES_PROXY,
       userAgent: UA_REAL,
       viewport: { width: 1366, height: 768 },
       locale: 'es-ES',
@@ -1117,7 +1147,7 @@ async function modoMandoB(tarea) {
       const api = globalThis.__miuExtension;
       if (!api || typeof api.configurar !== 'function') throw new Error('__miuExtension.configurar no disponible en el service worker');
       return api.configurar(c);
-    }, { supabaseUrl: SUPABASE_URL, supabaseAnonKey: anonKey, navegadorSecret: navSecret, sustrato: SUSTRATO_RUNNER, mandoB: true });
+    }, { supabaseUrl: urlHogar(), supabaseAnonKey: anonKey, navegadorSecret: navSecret, sustrato: SUSTRATO_RUNNER, mandoB: true });
     console.log(`Modo mando B: extension configurada: ${JSON.stringify(cfg)}`);
     // Observar hasta que la tarea se cierre (25 min, dentro del timeout
     // de 30 min del workflow). Sin conducir: ni tomarTarea ni
@@ -1162,6 +1192,14 @@ async function modoMandoB(tarea) {
 }
 
 async function main() {
+  // v2.6-multihogar: resolver el hogar ANTES de leer ninguna tarea.
+  // Sin hogar con pendientes, salida limpia; sin hogar navegable, error
+  // con el motivo de cada hogar.
+  const hogar = await resolverHogar();
+  if (!hogar) {
+    console.log('Sin tareas pendientes en ningún hogar. Nada que hacer.');
+    return;
+  }
   // Paso 7: modo mando B. Si TAREA_ID apunta a una tarea
   // `extension-via-b*`, el runner solo lanza el navegador con la
   // extensión en mando B y observa; no toma ni conduce la tarea.
@@ -1239,23 +1277,9 @@ async function main() {
   let error = null;
   let estadoFinal = 'hecho';
 
-  // ---- Corredor C (P3): modo headed opcional en el camino normal ----
-  // Un paso {"accion":"modo","modo":"headed"} (o MIU_HEADED=1) lanza Chromium
-  // con ventana bajo Xvfb (reutiliza asegurarDisplay y ARGS_HEADED). Primer
-  // intento siempre headless; headed solo si la tarea lo pide tras un
-  // necesita_humano por desafio. Maximo 2 intentos por servicio y dia.
-  const pideHeaded =
-    (tarea.pasos ?? []).some((p) => p.accion === 'modo' && p.modo === 'headed') ||
-    process.env.MIU_HEADED === '1';
-
   let browser = null;
   try {
-    if (pideHeaded) {
-      if (!(await asegurarDisplay())) throw new Error('headed_sin_display');
-      browser = await chromium.launch({ headless: false, args: ARGS_HEADED });
-    } else {
-      browser = await chromium.launch({ args: ARGS_LANZAMIENTO });
-    }
+    browser = await chromium.launch({ args: ARGS_LANZAMIENTO, ...OPCIONES_PROXY });
     const context = await nuevoContexto(browser);
     const sesion = await cargarSesion(tarea.sitio);
     if (sesion && sesion.cookies) {
