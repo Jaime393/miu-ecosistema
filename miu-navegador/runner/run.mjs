@@ -123,11 +123,13 @@ const ANON_CLAVE = process.env.NAVEGADOR_ANON_CLAVE || 'self_anon';
 const TAREA_ID = process.env.TAREA_ID || null;
 
 // Proxy opcional para Playwright (v2.6-multihogar): MIU_PROXY_SERVER
-// (p. ej. http://usuario:pass@host:8080 o socks5://host:1080) + usuario
-// y contraseña opcionales. Apagado por defecto (vacío = sin proxy).
-// Investigación 2026-12-08: no hay proxy residencial gratuito real;
-// lo gratis es centro de datos y da el mismo Turnstile 600010. La
-// variable queda cableada para cuando exista uno contratado.
+// (URL sin credenciales) + MIU_PROXY_USER / MIU_PROXY_PASS por separado
+// (Playwright no autentica credenciales dentro de la URL del servidor;
+// 2026-12-09: las credenciales dentro de la URL hicieron fallar los tres
+// proxies probados — AstroProxy, TrueProxies y AceProxies — con timeout
+// 30 s vacío; con usuario/clave por separado el AceProxies pasa tráfico).
+// Apagado por defecto (vacío = sin proxy). Proxy activo 2026-12-09:
+// AceProxies residencial US, 200 MB, plan D8931B86DVR15-091226.
 const PROXY_SERVER = process.env.MIU_PROXY_SERVER || '';
 const OPCIONES_PROXY = PROXY_SERVER
   ? { proxy: { server: PROXY_SERVER, ...(process.env.MIU_PROXY_USER ? { username: process.env.MIU_PROXY_USER } : {}), ...(process.env.MIU_PROXY_PASS ? { password: process.env.MIU_PROXY_PASS } : {}) } }
@@ -144,9 +146,18 @@ const DOMINIOS_PERMITIDOS = [
   // se visita para crear claves con la variante jaimep.vicente@gmail.com
   // (la base sin puntos está RESTRINGIDA por ToS; ver informe). El riesgo:
   // Turnstile 600010 en IP de centro de datos — el runner de GitHub no
-  // pasa el desafío hoy; la vía que funciona es el Chrome propio de
-  // Jardinero. Quitar esta línea no rompe nada; añadirla no da acceso.
+  // pasa el desafío hoy; con proxy residencial la consola CARGA (verificado
+  // 2026-12-09), pero la creación de claves necesita sesión Groq y el
+  // enlace mágico no puede llegar al runner (credencial protegida).
   'groq.com',
+  // Frentes bloqueados por Cloudflare 2026-12-08, a verificar por el runner
+  // con el proxy residencial (orden 2026-12-08 14:40; v2.6.2, 2026-12-09):
+  // solo lectura, sin cuentas ni pagos. Sin estos dominios el runner los
+  // rechaza con "dominio no permitido" antes de navegar.
+  'decodo.com',
+  'proxying.io',
+  'cliproxy.com',
+  'requesty.ai',
   'google.com',
   'gmail.com',
   'zenodo.org',
