@@ -153,7 +153,7 @@ Deno.serve(async(req:Request)=>{
   // Registrar en gossip
   fetch(`${PANTEON}/rest/v1/gossip_log`,{
     method:'POST',headers:{...AH,Prefer:'return=minimal'},
-    body:JSON.stringify({tipo:'oracle_v24',payload:JSON.stringify({acciones:Array.isArray(respuesta.acciones)?respuesta.acciones.length:0,model:modelo_usado,proveedor,radio:radio_url.includes('radio')||radio_url.includes('perunet')||radio_url.includes('oxigeno')}),ts:new Date().toISOString()})
+    body:JSON.stringify({tipo:'oracle_v24',origen:'oracle-ask-v24',payload:JSON.stringify({acciones:Array.isArray(respuesta.acciones)?respuesta.acciones.length:0,model:modelo_usado,proveedor,radio:radio_url.includes('radio')||radio_url.includes('perunet')||radio_url.includes('oxigeno')}),ts:new Date().toISOString()})
   }).catch(()=>{});
 
   return new Response(JSON.stringify({ok:true,respuesta,version:'oracle-ask-v24-v9',modelo_usado,proveedor_usado:proveedor}),{headers:CORS});
