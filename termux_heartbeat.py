@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""termux_heartbeat — publica estado real de Termux a Coord gossip_log."""
+"""termux_heartbeat — publica estado real de Termux a Coord gossip_log.
+
+CORREGIDO 2026-12-09 (fase 3, decision 11):
+- Sin source_node / evidence_level (no existen en gossip_log de Coord -> POST 400).
+- contexto-global apunta a Coord (antes al Panteon/colmena borrado).
+- El POST comprueba su HTTP y deja constancia local si falla.
+"""
 import json, re, subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,7 +65,7 @@ def main():
     try:
         r = subprocess.run([
             "curl","-s","--max-time","8",
-            "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/contexto-global",
+            "https://fepyzxwyneervidlybvi.supabase.co/functions/v1/contexto-global",
             "-H", f"Authorization: Bearer {ANON}",
             "-H", f"apikey: {ANON}",
         ], capture_output=True, text=True, timeout=12)
@@ -83,17 +89,28 @@ def main():
         "destino": "enjambre",
         "tipo": "termux_heartbeat",
         "payload": estado,
-        "source_node": "termux-v270",
-        "evidence_level": "measured",
     }
-    subprocess.run([
-        "curl","-s","-X","POST", BASE,
-        "-H", f"apikey: {ANON}",
-        "-H", f"Authorization: Bearer {ANON}",
-        "-H", "Content-Type: application/json",
-        
-        "-d", json.dumps(payload),
-    ], capture_output=True, timeout=35)
+    # POST con comprobacion del HTTP (antes: sin check, el 400 por columnas
+    # inexistentes pasaba en silencio ~15,5 h). El fallo queda en local.
+    try:
+        r = subprocess.run([
+            "curl","-s","-w","\\n%{http_code}","-X","POST", BASE,
+            "-H", f"apikey: {ANON}",
+            "-H", f"Authorization: Bearer {ANON}",
+            "-H", "Content-Type: application/json",
+            "-d", json.dumps(payload),
+        ], capture_output=True, text=True, timeout=35)
+        cuerpo, _, http = r.stdout.rpartition("\\n")
+        http = int(http.strip() or 0)
+        print(f"termux_heartbeat POST {BASE} -> HTTP {http}")
+        if http < 200 or http >= 300:
+            (NUT / "termux_heartbeat_ultimo_fallo.json").write_text(json.dumps({
+                "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "http": http, "respuesta": cuerpo[:500],
+            }, indent=2))
+            print(f"termux_heartbeat FALLO HTTP {http} (ver termux_heartbeat_ultimo_fallo.json)")
+    except Exception as e:
+        print(f"termux_heartbeat POST excepcion: {e}")
 
 if __name__ == "__main__":
     main()
