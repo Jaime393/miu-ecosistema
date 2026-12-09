@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""termux_heartbeat — publica estado real de Termux a Panteón gossip_log."""
+"""termux_heartbeat — publica estado real de Termux a Coord gossip_log."""
 import json, re, subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -7,8 +7,8 @@ from pathlib import Path
 HOME = Path("/data/data/com.termux/files/home")
 SD = Path("/storage/25A9-180D")
 NUT = HOME / "miu/state"
-ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRwZml5YnBndXV4c2tpdHN6aG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NjgyNTAsImV4cCI6MjEwMzM0NDI1MH0.W4V8xdyfZj6I7bj1VsfM5gjY17ZHPi8jhIJgDRpUYH0"
-BASE = "https://tpfiybpguuxskitszhmk.supabase.co/rest/v1/gossip_log"
+ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZlcHl6eHd5bmVlcnZpZGx5YnZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk4NDc1NTQsImV4cCI6MjEwNTQyMzU1NH0.S6meOse3Xfq2d9k5nO4fjL3tseQOzvPNAsubGa0gl6k"
+BASE = "https://fepyzxwyneervidlybvi.supabase.co/rest/v1/gossip_log"
 
 def code(url, t=6):
     try:
