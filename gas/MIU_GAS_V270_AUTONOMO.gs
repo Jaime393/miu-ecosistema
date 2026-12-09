@@ -65,7 +65,9 @@ function gossip(tipo, payload) {
   if (typeof payload === 'object' && !payload.flow_id) {
     payload = Object.assign({}, payload, { flow_id: Utilities.getUuid().replace(/-/g, '').slice(0, 16) });
   }
-  var body = JSON.stringify({ tipo: tipo, payload: payload,
+  // fase 3 (11) 2026-12-09: origen distinguible por fila (antes: sin origen,
+  // 221/381 filas de 24 h en Coord sin attribution: heartbeat 96 + bcrp 12 + oracle 113).
+  var body = JSON.stringify({ tipo: tipo, origen: 'gas-xavrL5', payload: payload,
                               ts: new Date().toISOString() });
   var opts = function(anon) {
     return { method: 'post',
