@@ -39,11 +39,12 @@ jobs:
           # 3. si hay valores vivos, actualizar el puente en relay_config
           if [ -n "$SAVIA" ] && [ "$SAVIA" != "" ]; then
             echo "vitales vivos: V=$VERSION savia=$SAVIA k_tau=$KTAU — actualizando relay_config"
+            PAYLOAD=$(python3 -c "import json; d=[{'clave':'savia_vivo_bridge','valor':'$SAVIA'},{'clave':'version_vivo_bridge','valor':'$VERSION'},{'clave':'bridge_ts','valor':'$TS'}]; k='$KTAU'; d.insert(2,{'clave':'ktau_vivo_bridge','valor':k}) if k else None; print(json.dumps(d))" 2>/dev/null || echo '[]')
             curl -sf --retry 3 --retry-delay 5 --max-time 20 -X POST "$PANT/rest/v1/relay_config?on_conflict=clave" \
               -H "apikey: $PANON" -H "Authorization: Bearer $PANON" \
               -H 'Content-Type: application/json' \
               -H 'Prefer: resolution=merge-duplicates,return=minimal' \
-              -d "[{\"clave\":\"savia_vivo_bridge\",\"valor\":\"$SAVIA\"},{\"clave\":\"version_vivo_bridge\",\"valor\":\"$VERSION\"},{\"clave\":\"ktau_vivo_bridge\",\"valor\":\"$KTAU\"},{\"clave\":\"bridge_ts\",\"valor\":\"$TS\"}]" \
+              -d "$PAYLOAD" \
               && echo "relay_config puente actualizado" || echo "relay_config fallido (no fatal)"
           else
             echo "contexto-global inaccesible — diagnóstico ya registrado en gossip_log"
