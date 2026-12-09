@@ -1,5 +1,9 @@
 # miu-navegador — workflow de GitHub Actions + Playwright (vía B, respaldo)
 # v2.6-multihogar (2026-12-08, aplicado; MIU_PROXY_SERVER como secreto)
+# v2.6.1 (2026-12-09): credenciales del proxy por MIU_PROXY_USER/PASS
+#   (Playwright no autentica credenciales dentro de la URL del servidor;
+#   las tres pruebas 2026-12-08/09 — AstroProxy, TrueProxies, AceProxies —
+#   fallaron con timeout 30 s vacío, síntoma compatible con proxy sin auth)
 # Ubicación en el repo: .github/workflows/navegador.yml (raíz de miu-ecosistema)
 # Corre cada 15 min y toma la tarea pendiente más antigua de tareas_navegador
 # del primer hogar con pendientes (orden de drenaje: Coord → Dieguito →
@@ -14,8 +18,12 @@
 #   MIU_SUPABASE_URL         — legado (un solo hogar); se mantiene para
 #                              rollback del runner a v2.5
 #   MIU_SUPABASE_SECRET_KEY  — legado (un solo hogar)
-#   MIU_PROXY_SERVER         — proxy para Playwright con credenciales
-#                              (usuario/clave en la URL); vacío = sin proxy
+#   MIU_PROXY_SERVER         — proxy para Playwright (URL sin credenciales);
+#                              vacío = sin proxy
+#   MIU_PROXY_USER           — usuario del proxy (opcional; va con
+#                              MIU_PROXY_PASS; run.mjs los pasa como
+#                              username/password de Playwright)
+#   MIU_PROXY_PASS           — contraseña del proxy (opcional)
 # VARIABLES (opcional, Settings → Secrets and variables → Actions → Variables):
 #   NAVEGADOR_ANON_CLAVE     — fila de relay_config con la anon key del hogar
 #                              (defecto: self_anon; Coord ya la tiene)
@@ -68,5 +76,7 @@ jobs:
           SUPABASE_SECRET_KEY: ${{ secrets.MIU_SUPABASE_SECRET_KEY }}
           NAVEGADOR_ANON_CLAVE: ${{ vars.NAVEGADOR_ANON_CLAVE }}
           MIU_PROXY_SERVER: ${{ secrets.MIU_PROXY_SERVER }}
+          MIU_PROXY_USER: ${{ secrets.MIU_PROXY_USER }}
+          MIU_PROXY_PASS: ${{ secrets.MIU_PROXY_PASS }}
           TAREA_ID: ${{ inputs.tarea_id }}
         run: node miu-navegador/runner/run.mjs
