@@ -158,6 +158,12 @@ const DOMINIOS_PERMITIDOS = [
   'proxying.io',
   'cliproxy.com',
   'requesty.ai',
+  // peak.fo (v2.6.3, 2026-12-09): demo en vivo de Turnstile con widget REAL
+  // y verificación server-side contra siteverify (el demo oficial de
+  // Cloudflare usa la sitekey dummy 1x...AA que siempre pasa y no prueba
+  // nada). Prueba de entorno: marcar el checkbox y ver si pasa sin el
+  // error habitual. Solo lectura del widget, sin cuentas ni pagos.
+  'peak.fo',
   'google.com',
   'gmail.com',
   'zenodo.org',
