@@ -1,20 +1,11 @@
 {
-  "_fuente": "github-actions-state-writer",
-  "_repo": "Jaime393/miu-ecosistema",
-  "_ts": "2026-12-10T04:26:57.018091Z",
-  "_run": "276",
-  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_leer_sin_auth": true,
+  "_fuente": "gh-pulse-v2-multisource",
+  "_ts": "2026-12-10T05:19:03.492461Z",
+  "_run": "239",
+  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_cuentas": 11,
+  "_distribuido": true,
   "estado": {
-    "ok": true,
-    "nodo": "fxmupxpwzzxnjcscpyuw",
-    "rol": "metabolismo_regulacion",
-    "phi": 0,
-    "nodos_activos": 0,
-    "total_nodos": 0,
-    "ultimo_pulso": null,
-    "hipotesis_activas": [],
-    "nodos": [],
-    "ts": "2026-12-10T04:26:56.956Z"
+    "error": "paused"
   }
 }
