@@ -25,6 +25,21 @@
  * navegador con la extensión preconfigurada mandoB:true (claves anon +
  * navegadorSecret leídas de relay_config en vivo) y observa hasta que
  * la tarea se cierre, sin conducirla (modoMandoB).
+ * Versión 2.6.4-detector (2026-12-10): corrección del detector de
+ * desafíos, espejo del Worker v2.4.3-coord-detector. Criterio general:
+ * una fila solo cuenta como intento si su evidencia muestra un widget
+ * presente; "sin dato" no es "fallo" (un estado null —elemento
+ * ausente— es sin dato, no desafío presente; sin iframe, sin estado
+ * observado, sin token y sin contenedor Aliyun no hay desafío: el
+ * veredicto es sin_widget y NO se registra intento). El sistema
+ * registrado es el detectado en la página (turnstile_managed / aliyun
+ * / recaptcha / hcaptcha), nunca el cableado; el observador multi-motor
+ * detecta Aliyun Captcha, no solo Turnstile. Un token emitido
+ * (longitud > 0) es éxito en cualquier página (nunca se guarda el
+ * token, solo su longitud). La pausa solo cuenta filas con widget
+ * evidenciado (evidenciaMuestraWidget en leerIntentosSistema); las
+ * filas artefacto viejas (estados null) dejan de vetar sin borrar ni
+ * falsificar nada.
  *
  * Mismo esquema de tarea que el Worker de Cloudflare: lee la tarea pendiente
  * más antigua de `tareas_navegador` (hogar activo de la corrida: el primero
@@ -266,6 +281,11 @@ const MAX_INTENTOS_MULTIMOTOR = 8; // filas de intentos_desafio: 3 sustratos clo
 const SUSTRATO_RUNNER = 'github-actions';
 const PERFILES_RUNNER = ['silencioso', 'tortuga', 'normal', 'rapido'];
 const SISTEMA_DESAFIO_MULTIMOTOR = 'turnstile_managed';
+// Versión del detector de desafíos (queda en evidencia.detector_version
+// de cada intento registrado; permite auditar qué detector escribió qué).
+// Espejo del Worker (v2.4.3-coord-detector): mismo criterio, misma
+// semántica; solo cambia el número de versión.
+const DETECTOR_VERSION = '2.6.4';
 
 // Sub-motores headed (B3): necesitan un servidor X. En los corredores de
 // Actions no hay pantalla; el runner levanta Xvfb en :99 si hace falta.
@@ -398,14 +418,74 @@ async function motoresProbados(tareaId) {
 
 // ---- Escalón de patrones (v2.3) ----
 
+// Criterio de conteo (v2.6.4, espejo del Worker v2.4.3): una fila solo
+// cuenta como intento de desafío si su evidencia muestra un widget
+// presente. Las filas con evidencia de widget ausente (iframes 0, sin
+// token, estados nulos) son "sin dato" y no cuentan para rachas,
+// agotamiento ni tasas: el detector viejo las escribió como 'humano' en
+// páginas sin widget (p. ej. Clipproxy/Aliyun) y tres de ellas
+// auto-pausaron el sustrato 7 días sin que ningún desafío existiera.
+// Sin evidencia que juzgar (filas antiguas sin el campo), la fila cuenta
+// (criterio conservador). El criterio es general: no nombra ninguna fila
+// ni fecha; cualquier fila futura con evidencia de widget ausente queda
+// excluida igual. Diferencia con el Worker: el runner registra además
+// iframes_recaptcha / iframes_hcaptcha en la evidencia, y el filtro los
+// cuenta como widget presente (el Worker no los lleva en evidencia).
+function evidenciaMuestraWidget(ev) {
+  if (!ev || typeof ev !== 'object') return true; // sin evidencia: cuenta
+  const estados = ev.estados ?? {};
+  if (typeof ev.iframes_turnstile === 'number' && ev.iframes_turnstile > 0) return true;
+  if (typeof ev.token_len_managed === 'number' && ev.token_len_managed > 0) return true;
+  if (Array.isArray(ev.token_lens) && ev.token_lens.some((n) => typeof n === 'number' && n > 0)) return true;
+  if (typeof estados.managed === 'string' || typeof estados.noninteractive === 'string') return true;
+  if (ev.aliyun === true) return true;
+  if (typeof ev.iframes_recaptcha === 'number' && ev.iframes_recaptcha > 0) return true;
+  if (typeof ev.iframes_hcaptcha === 'number' && ev.iframes_hcaptcha > 0) return true;
+  // Evidencia completa y sin rastro de widget: sin dato, no cuenta.
+  if ('iframes_turnstile' in ev || 'estados' in ev || 'token_len_managed' in ev) return false;
+  return true;
+}
+
 async function leerIntentosSistema(sistema, motor, submotor, sustrato, limite = 100) {
   try {
-    const r = await sb(`intentos_desafio?sistema_desafio=eq.${encodeURIComponent(sistema)}&motor=eq.${motor}&submotor=eq.${submotor}&sustrato=eq.${encodeURIComponent(sustrato)}&order=ts.desc&limit=${limite}&select=perfil_id,ts,resultado`);
+    const r = await sb(`intentos_desafio?sistema_desafio=eq.${encodeURIComponent(sistema)}&motor=eq.${motor}&submotor=eq.${submotor}&sustrato=eq.${encodeURIComponent(sustrato)}&order=ts.desc&limit=${limite}&select=perfil_id,ts,resultado,evidencia`);
     if (!r.ok) return [];
-    return await r.json();
+    const filas = await r.json();
+    // Solo cuentan los intentos con widget evidenciado (v2.6.4).
+    return filas.filter((f) => evidenciaMuestraWidget(f.evidencia));
   } catch {
     return [];
   }
+}
+
+// Sistema de desafío de una tarea: el de su intento más reciente (de
+// cualquier motor), si lo hay; si no, el de sus resultados previos; si
+// no, el sistema por defecto. El sistema se aprende de la observación,
+// no se cablea por origen: una tarea de Clipproxy observada como Aliyun
+// se veta por Aliyun, no por Turnstile. Espejo del Worker (v2.4.3).
+async function sistemaDeTarea(tareaId) {
+  try {
+    const r = await sb(`intentos_desafio?tarea_id=eq.${tareaId}&order=ts.desc&limit=1&select=sistema_desafio`);
+    if (r.ok) {
+      const rows = await r.json();
+      if (rows.length > 0 && typeof rows[0].sistema_desafio === 'string' && rows[0].sistema_desafio) {
+        return rows[0].sistema_desafio;
+      }
+    }
+  } catch {
+    // seguir con los resultados
+  }
+  try {
+    const r = await sb(`resultados_navegador?tarea_id=eq.${tareaId}&order=ts.desc&limit=5&select=datos`);
+    if (r.ok) {
+      const rows = await r.json();
+      for (const row of rows) {
+        const d = row.datos?.desafio ?? {};
+        if (typeof d.sistema === 'string' && d.sistema) return d.sistema;
+      }
+    }
+  } catch {}
+  return SISTEMA_DESAFIO_MULTIMOTOR;
 }
 
 async function leerIntentosTareaHoy(tareaId, sustrato) {
@@ -443,10 +523,13 @@ async function sustratoYaIntento(tareaId, sustrato) {
 }
 
 // Elección del perfil para un sub-motor (selector ε-greedy; la pausa y el
-// agotamiento son por sustrato, §4.2 eje 4).
-async function elegirPerfilSubmotor(sub) {
+// agotamiento son por sustrato, §4.2 eje 4). El sistema se aprende de la
+// tarea (sistemaDeTarea), no se cablea: una tarea observada como Aliyun
+// se veta por Aliyun, no por Turnstile (v2.6.4, espejo del Worker v2.4.3).
+async function elegirPerfilSubmotor(sub, tareaId) {
   const reg = MOTORES_REGISTRO[sub] ?? { motorIntento: 'github-actions', submotorIntento: sub };
-  const historial = await leerIntentosSistema(SISTEMA_DESAFIO_MULTIMOTOR, reg.motorIntento, reg.submotorIntento, SUSTRATO_RUNNER);
+  const sistema = tareaId ? await sistemaDeTarea(tareaId) : SISTEMA_DESAFIO_MULTIMOTOR;
+  const historial = await leerIntentosSistema(sistema, reg.motorIntento, reg.submotorIntento, SUSTRATO_RUNNER);
   return elegirPerfil({ perfilesDisponibles: PERFILES_RUNNER, intentos: historial, rng: Math.random });
 }
 
@@ -457,6 +540,9 @@ function extraerCodigoError(motivo) {
 }
 
 async function registrarIntento(tarea, resultadoId, desafio, registro) {
+  // Sin desafío no hay intento que registrar: un 'sin_desafio' no es un
+  // intento fallido y no debe alimentar rachas ni pausas (v2.6.4).
+  if (desafio.resultado === 'sin_desafio') return;
   try {
     // La clave es datos.desafio.submotor ('extension', 'chromium', ...);
     // el par (motor, submotor) del intento sale del mapa: la extensión
@@ -466,7 +552,9 @@ async function registrarIntento(tarea, resultadoId, desafio, registro) {
       tarea_id: tarea.id,
       resultado_id: resultadoId,
       sitio: tarea.sitio ?? 'miu-turnstile-demo.jaimepvicente.workers.dev',
-      sistema_desafio: SISTEMA_DESAFIO_MULTIMOTOR,
+      // El sistema es el detectado en la página; el valor por defecto
+      // solo es respaldo defensivo, nunca el sistema de todas las tareas.
+      sistema_desafio: desafio.sistema ?? SISTEMA_DESAFIO_MULTIMOTOR,
       motor: reg.motorIntento,
       submotor: reg.submotorIntento,
       sustrato: SUSTRATO_RUNNER,
@@ -630,54 +718,107 @@ async function hayCaptcha(page) {
   return false;
 }
 
-// Igual que en el Worker: observa el Turnstile durante `esperaMs` y dice si
-// pasó solo (managed, sin puzzle) o pidió humano. Nunca hace clic en el
-// widget. El token del desafío no se guarda (solo si está presente y su
-// longitud). El veredicto se toma sobre el widget `managed`.
+// Igual que en el Worker (v2.4.3): observa TODOS los sistemas de desafío
+// durante `esperaMs` y dice si pasó solo o pidió humano. Nunca hace clic
+// en el widget. El token del desafío no se guarda (solo si está presente
+// y su longitud). Un estado null (elemento ausente) es "sin dato", no
+// "desafío presente": los elementos estado-managed / estado-noninteractive
+// solo existen en la demo propia del MIU; en cualquier otra página son
+// null. Sin iframe, sin estado observado, sin token y sin contenedor
+// Aliyun no hay desafío: el veredicto es sin_widget y NO se registra
+// intento. El sistema registrado es el detectado en la página
+// (turnstile_managed / aliyun / recaptcha / hcaptcha), nunca el cableado.
 async function detectarDesafio(page, esperaMs = 25000) {
   const inicio = Date.now();
-  const evidencia = {};
+  const evidencia = { detector_version: DETECTOR_VERSION };
   let ultimo = { managed: 'pendiente', noninteractive: 'pendiente' };
   let iframes = 0;
+  let tokenLens = [];
+  let aliyun = false;
+  let recaptcha = 0;
+  let hcaptcha = 0;
+  // Un estado solo cuenta si el elemento existe (no nulo): null es "sin
+  // dato", no "desafío presente".
+  const estadoObservado = (s) => typeof s === 'string' && s !== 'pendiente';
   const terminal = (s) => s === 'exito' || (typeof s === 'string' && (s.startsWith('error') || s.startsWith('expirado') || s.startsWith('timeout')));
   while (Date.now() - inicio < esperaMs) {
     try {
       const estado = await page.evaluate(() => {
         const txt = (id) => document.getElementById(id)?.textContent?.trim() ?? null;
-        const tokenLen = () => {
-          const inp = document.querySelector('input[name="cf-turnstile-response"]');
-          return inp ? inp.value.length : null;
-        };
+        const lens = [...document.querySelectorAll('input[name="cf-turnstile-response"]')].map((i) => i.value.length);
         return {
           managed: txt('estado-managed'),
           noninteractive: txt('estado-noninteractive'),
-          tokenLen: tokenLen(),
+          tokenLens: lens,
           iframes: document.querySelectorAll('iframe[src*="turnstile"], iframe[src*="challenges.cloudflare.com"]').length,
+          aliyun: !!document.querySelector('[id*="aliyun-captcha"], [id*="aliyun"]'),
+          recaptcha: document.querySelectorAll('iframe[src*="recaptcha"]').length,
+          hcaptcha: document.querySelectorAll('iframe[src*="hcaptcha"]').length,
           titulo: document.title,
         };
       });
       ultimo = { managed: estado.managed, noninteractive: estado.noninteractive };
       iframes = estado.iframes;
+      tokenLens = estado.tokenLens;
+      aliyun = estado.aliyun;
+      recaptcha = estado.recaptcha;
+      hcaptcha = estado.hcaptcha;
       evidencia.titulo = estado.titulo;
       evidencia.estados = { ...ultimo };
       evidencia.iframes_turnstile = iframes;
-      evidencia.token_len_managed = estado.tokenLen;
+      evidencia.token_len_managed = tokenLens.length > 0 ? tokenLens[0] : null;
+      evidencia.token_lens = [...tokenLens];
+      evidencia.aliyun = aliyun;
+      evidencia.iframes_recaptcha = recaptcha;
+      evidencia.iframes_hcaptcha = hcaptcha;
+      // Señal genérica de éxito (vale en cualquier página, no solo en la
+      // demo propia): el widget emitió un token cf-turnstile-response.
+      if (tokenLens.some((n) => n > 0)) {
+        return { presente: true, superado: true, sistema: 'turnstile_managed', evidencia };
+      }
       if (terminal(ultimo.managed)) {
         const ok = ultimo.managed === 'exito';
-        return { presente: true, superado: ok, motivo: ok ? undefined : `managed=${ultimo.managed}`, evidencia };
+        return {
+          presente: true,
+          superado: ok,
+          sistema: 'turnstile_managed',
+          motivo: ok ? undefined : `managed=${ultimo.managed}`,
+          evidencia,
+        };
       }
     } catch {}
     await page.waitForTimeout(2000);
   }
-  if (iframes > 0 || ultimo.managed !== 'pendiente' || ultimo.noninteractive !== 'pendiente') {
+  // Sistema detectado por evidencia positiva (nunca por el cableado):
+  // Turnstile si hay iframe o estado de la demo; Aliyun si hay su
+  // contenedor; reCAPTCHA/hCaptcha por su iframe. Sin ninguna de ellas
+  // no hay desafío que registrar: es sin_widget, no un fallo.
+  const sistemaDetectado =
+    iframes > 0 || estadoObservado(ultimo.managed) || estadoObservado(ultimo.noninteractive)
+      ? 'turnstile_managed'
+      : aliyun
+        ? 'aliyun'
+        : recaptcha > 0
+          ? 'recaptcha'
+          : hcaptcha > 0
+            ? 'hcaptcha'
+            : null;
+  if (sistemaDetectado) {
+    const motivo =
+      sistemaDetectado === 'aliyun'
+        ? 'aliyun_sin_token_tras_espera'
+        : sistemaDetectado === 'turnstile_managed'
+          ? `sin_exito_tras_espera managed=${ultimo.managed} noninteractive=${ultimo.noninteractive}`
+          : `${sistemaDetectado}_sin_exito_tras_espera`;
     return {
       presente: true,
       superado: false,
-      motivo: `sin_exito_tras_espera managed=${ultimo.managed} noninteractive=${ultimo.noninteractive}`,
+      sistema: sistemaDetectado,
+      motivo,
       evidencia,
     };
   }
-  return { presente: false, superado: false, motivo: 'sin_widget', evidencia };
+  return { presente: false, superado: false, sistema: null, motivo: 'sin_widget', evidencia };
 }
 
 async function ejecutarPasos(page, tarea, datos, multimotor, comportamiento = null) {
@@ -772,7 +913,7 @@ async function intentarSubmotor(sub, tarea) {
   const datos = {};
   // Escalón de patrones: el perfil lo elige el selector (por sub-motor).
   // Si el selector veta el combo (pausa/agotado), no se lanza el navegador.
-  const eleccion = await elegirPerfilSubmotor(sub);
+  const eleccion = await elegirPerfilSubmotor(sub, tarea.id);
   if (!eleccion.perfil_id) {
     return {
       paso: false,
@@ -844,7 +985,10 @@ async function intentarSubmotor(sub, tarea) {
     datos.desafio = {
       motor: 'github-actions',
       submotor: sub,
-      resultado: desafio.superado ? 'superado' : 'humano',
+      sistema: desafio.sistema ?? null,
+      // Sin desafío presente no hay intento que registrar: es
+      // 'sin_desafio', nunca 'humano' (v2.6.4, espejo del Worker v2.4.3).
+      resultado: !desafio.presente ? 'sin_desafio' : desafio.superado ? 'superado' : 'humano',
       motivo: desafio.motivo ?? null,
       evidencia: desafio.evidencia,
     };
@@ -930,7 +1074,7 @@ async function intentarExtension(tarea) {
   // Escalón de patrones: el perfil lo elige el selector (por sub-motor,
   // con el historial de motor='extension', submotor='chrome-extension').
   // Si el selector veta el combo (pausa/agotado), no se lanza el navegador.
-  const eleccion = await elegirPerfilSubmotor(sub);
+  const eleccion = await elegirPerfilSubmotor(sub, tarea.id);
   if (!eleccion.perfil_id) {
     return {
       paso: false,
@@ -1024,7 +1168,10 @@ async function intentarExtension(tarea) {
     datos.desafio = {
       motor: 'github-actions',
       submotor: sub,
-      resultado: desafio.superado ? 'superado' : 'humano',
+      sistema: desafio.sistema ?? null,
+      // Sin desafío presente no hay intento que registrar: es
+      // 'sin_desafio', nunca 'humano' (v2.6.4, espejo del Worker v2.4.3).
+      resultado: !desafio.presente ? 'sin_desafio' : desafio.superado ? 'superado' : 'humano',
       motivo: desafio.motivo ?? null,
       evidencia: desafio.evidencia,
     };
@@ -1258,7 +1405,10 @@ async function main() {
       console.log(`Probando sub-motor ${sub}...`);
       const intento = sub === 'extension' ? await intentarExtension(tarea) : await intentarSubmotor(sub, tarea);
       ultimoResultadoId = await escribirResultado(tarea, intento.resumen, intento.datos, intento.error);
-      if (intento.registro && intento.datos.desafio) {
+      // Solo se registra intento si hubo desafío: un 'sin_desafio' no es
+      // un intento fallido y no debe alimentar rachas ni pausas (v2.6.4,
+      // espejo del Worker v2.4.3).
+      if (intento.registro && intento.datos.desafio && intento.datos.desafio.resultado !== 'sin_desafio') {
         await registrarIntento(tarea, ultimoResultadoId, intento.datos.desafio, intento.registro);
       }
       ultimoResumen = intento.resumen;
