@@ -1,10 +1,10 @@
 {
-  "_fuente": "github-actions-state-writer",
-  "_repo": "Jaime393/miu-ecosistema",
-  "_ts": "2026-12-12T03:35:24.481575Z",
-  "_run": "279",
-  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_leer_sin_auth": true,
+  "_fuente": "gh-pulse-v2-multisource",
+  "_ts": "2026-12-12T03:47:34.923506Z",
+  "_run": "242",
+  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_cuentas": 11,
+  "_distribuido": true,
   "estado": {
     "ok": true,
     "nodo": "fxmupxpwzzxnjcscpyuw",
@@ -13,12 +13,17 @@
     "nodos_activos": 77,
     "total_nodos": 122,
     "ultimo_pulso": {
-      "ciclo": 6430,
+      "ciclo": 6431,
       "phi": 107.710014343262,
       "nodos_activos": 77,
-      "ts": "2026-12-12T03:30:01.223726+00:00"
+      "ts": "2026-12-12T03:45:00.847648+00:00"
     },
     "hipotesis_activas": [
+      {
+        "sobre": "venice_insight",
+        "enunciado": "El equipo de investigación registró el ciclo:642",
+        "ts": "2026-12-12T03:42:00.400257+00:00"
+      },
       {
         "sobre": "estado_micelio_autonomo",
         "enunciado": "**Hipótesis técnica**  \nEl valor de φ actual (8) está desfasado respecto a los valores recientes reportados (≈107.7), y el conteo de nodos activos (77) supera el total de nodos (8), lo que indica un problema de sincronización o lectura de sensores.  \n**Acción sugerida**: re‑calibrar el módulo de medición de φ y revisar la lógica de conteo de nodos activos; implementar un mecanismo de verificación cruzada que compare φ con la actividad de los nodos para evitar inconsistencias antes de alcanzar ciclo_max.",
@@ -28,11 +33,6 @@
         "sobre": "darwin_gen_2823",
         "enunciado": "Gen 2823: phi=107.710 ciclo=6429 nodos=77/11 apto=miu-vigilante(fit=1.000)",
         "ts": "2026-12-12T03:30:01.06085+00:00"
-      },
-      {
-        "sobre": "venice_insight",
-        "enunciado": "El ciclo 6429 se alinea a phi 107.71, transformando MIU en unidad de energía final.",
-        "ts": "2026-12-12T03:27:00.046871+00:00"
       }
     ],
     "nodos": [
@@ -891,6 +891,6 @@
         "version": "auto_discovery_v1"
       }
     ],
-    "ts": "2026-12-12T03:35:24.412Z"
+    "ts": "2026-12-12T03:47:28.932Z"
   }
 }
