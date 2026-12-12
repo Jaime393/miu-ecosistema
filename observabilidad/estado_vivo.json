@@ -1,10 +1,10 @@
 {
-  "_fuente": "gh-pulse-v2-multisource",
-  "_ts": "2026-12-12T18:58:37.400628Z",
-  "_run": "243",
-  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_cuentas": 11,
-  "_distribuido": true,
+  "_fuente": "github-actions-state-writer",
+  "_repo": "Jaime393/miu-ecosistema",
+  "_ts": "2026-12-12T19:15:06.673703Z",
+  "_run": "280",
+  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_leer_sin_auth": true,
   "estado": {
     "ok": true,
     "nodo": "fxmupxpwzzxnjcscpyuw",
@@ -13,26 +13,26 @@
     "nodos_activos": 77,
     "total_nodos": 122,
     "ultimo_pulso": {
-      "ciclo": 6491,
-      "phi": 107.710014343262,
+      "ciclo": 6493,
+      "phi": 107.720016479492,
       "nodos_activos": 77,
-      "ts": "2026-12-12T18:45:00.442826+00:00"
+      "ts": "2026-12-12T19:15:00.427324+00:00"
     },
     "hipotesis_activas": [
       {
-        "sobre": "venice_insight",
-        "enunciado": "¡Hola! Para ayudarte con precisión, ¿podrías aclararme un poco más lo que necesitas?\n\n1. ¿Te refieres a la famosa **MIU‑puzzle** de Hofstadter o a otro concepto con la abreviatura “MIU”?  \n2. ¿Qué significa “ciclo:6491 phi:107.71” en tu contexto?  \n3. ¿Quieres que genere una frase de **exactamente 1",
-        "ts": "2026-12-12T18:57:00.036201+00:00"
-      },
-      {
-        "sobre": "venice_insight",
-        "enunciado": "La hipótesis sugiere que el ciclo MIU 6490, con un",
-        "ts": "2026-12-12T18:42:00.114823+00:00"
-      },
-      {
         "sobre": "workers_ai_insight",
-        "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se relaciona con la capacidad de integrar y procesar información compleja de manera autónoma y adaptativa, lo que permite mantener el equilibrio y la estabilidad en el sistema\".\n\nComprobabilidad: Esto se puede comprobar mediante la observación de sistemas vivos como ecosistemas, organismos individuales y redes de interacción, analizando cómo procesan y responden a la información ambiental para mantener su coherencia y estabilidad.",
-        "ts": "2026-12-12T18:37:00.037134+00:00"
+        "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se relaciona con la capacidad de integrar información y señales de su entorno para adaptarse y mantener la homeostasis. En el ecosistema MIU, se puede medir la coherencia mediante la correlación entre variables biológicas y ambientales, como la frecuencia cardíaca y la temperatura, para evaluar la capacidad del sistema para regularse y responder a cambios en su entorno\".",
+        "ts": "2026-12-12T19:07:00.052221+00:00"
+      },
+      {
+        "sobre": "estado_micelio_autonomo",
+        "enunciado": "**Observación**: El valor actual de `phi` (8) está muy por debajo de los valores recientes (~107.7) y el número de nodos activos es mucho mayor que el total de nodos (`77 > 8`), indicando una posible desincronización o sobre‑carga de la red.  \n**Problema/Oportunidad**: Este desajuste sugiere que la señal de fase se ha saturado o que los nodos están reportando estados duplicados, lo que puede degradar la estabilidad del micelio.  \n**Acción sugerida**: Realizar un reset de sincronización de fase en todos los nodos y recalibrar el rango de `phi` para que se mantenga dentro de la ventana de operación esperada (p.ej., 0‑120); además, implementar un filtro de deduplicación de nodos activos para evitar conteos duplicados.",
+        "ts": "2026-12-12T19:00:03.412+00:00"
+      },
+      {
+        "sobre": "darwin_gen_2854",
+        "enunciado": "Gen 2854: phi=107.710 ciclo=6491 nodos=77/11 apto=supa_ext_zjecpgzsqedyizshsdvo(fit=1.000)",
+        "ts": "2026-12-12T19:00:00.506706+00:00"
       }
     ],
     "nodos": [
@@ -891,6 +891,6 @@
         "version": "auto_discovery_v1"
       }
     ],
-    "ts": "2026-12-12T18:58:31.376Z"
+    "ts": "2026-12-12T19:15:06.603Z"
   }
 }
