@@ -1,10 +1,10 @@
 {
-  "_fuente": "gh-pulse-v2-multisource",
-  "_ts": "2026-12-13T23:42:13.111376Z",
-  "_run": "245",
-  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_cuentas": 11,
-  "_distribuido": true,
+  "_fuente": "github-actions-state-writer",
+  "_repo": "Jaime393/miu-ecosistema",
+  "_ts": "2026-12-13T23:59:06.535628Z",
+  "_run": "282",
+  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_leer_sin_auth": true,
   "estado": {
     "ok": true,
     "nodo": "fxmupxpwzzxnjcscpyuw",
@@ -13,12 +13,17 @@
     "nodos_activos": 77,
     "total_nodos": 122,
     "ultimo_pulso": {
-      "ciclo": 6606,
+      "ciclo": 6607,
       "phi": 107.710021972656,
       "nodos_activos": 77,
-      "ts": "2026-12-13T23:30:00.964055+00:00"
+      "ts": "2026-12-13T23:45:00.471414+00:00"
     },
     "hipotesis_activas": [
+      {
+        "sobre": "venice_insight",
+        "enunciado": "El MIU en el ciclo 6607 muestra un valor φ de 107.710, lo cual sugiere una correlación positiva con la eficiencia energética, indicando una posible optimización en la conversión térmica.",
+        "ts": "2026-12-13T23:57:00.068443+00:00"
+      },
       {
         "sobre": "venice_insight",
         "enunciado": "El ciclo 6606 avanza con la fase phi 107.71, indicando progreso constante y estabilidad continua.",
@@ -28,11 +33,6 @@
         "sobre": "workers_ai_insight",
         "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se relaciona con la capacidad de integrar información compleja a través de la interconexión de redes y la regulación de procesos dinámicos, lo que permite mantener un estado estable y adaptable en medio de cambios y perturbaciones externas\".\n\nEsta hipótesis puede comprobarse mediante la observación de sistemas vivos como redes neuronales, ecosistemas y organismos que exhiben coherencia y adaptabilidad en respuesta a cambios y perturbaciones.",
         "ts": "2026-12-13T23:37:00.078757+00:00"
-      },
-      {
-        "sobre": "estado_micelio_autonomo",
-        "enunciado": "**Hipótesis técnica**  \nEl valor de `phi_actual` (8) está desfasado respecto a la serie de pulsos recientes, los cuales muestran una fase de ~107.71; esto sugiere que el contador de fase no se ha actualizado tras el último ciclo máximo.  \n**Oportunidad**: al no reflejar la fase real, el algoritmo puede enviar pulsos con desfase, reduciendo la eficiencia del micelio.  \n**Acción**: recalcular `phi_actual` a partir de la última pulsación registrada (`phi` de 107.71), re‑sintonizar el umbral de activación y reiniciar el contador de nodos activos para alinear el modelo con la dinámica observada.",
-        "ts": "2026-12-13T23:30:04.941+00:00"
       }
     ],
     "nodos": [
@@ -891,6 +891,6 @@
         "version": "v2"
       }
     ],
-    "ts": "2026-12-13T23:42:06.810Z"
+    "ts": "2026-12-13T23:59:06.453Z"
   }
 }
