@@ -1,10 +1,10 @@
 {
-  "ts": "2026-12-17T13:56:17.069102Z",
+  "ts": "2026-12-17T18:50:06.636515Z",
   "cobertura_flow_id_pct": 100.0,
-  "eco_ratio_pct": 11.17,
-  "total_eventos_muestra": 206,
+  "eco_ratio_pct": 9.8,
+  "total_eventos_muestra": 255,
   "alertas": [
-    "ALERTA: eco_ratio 11.17% > 5%"
+    "ALERTA: eco_ratio 9.8% > 5%"
   ],
   "estado": "alerta",
   "nodos_prioritarios_adopcion": [
