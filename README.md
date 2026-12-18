@@ -1,1 +1,3 @@
+> **Estado vigente del marco, 18 de diciembre de 2026.** Núcleo del monismo informacional medido, DOI [10.5281/zenodo.25366327](https://doi.org/10.5281/zenodo.25366327); Pilares v3, DOI [10.5281/zenodo.24973931](https://doi.org/10.5281/zenodo.24973931); pre-registros S_8/Ω_F, DOI 10.5281/zenodo.25361252; D3 v6.2, DOI 10.5281/zenodo.25366547; avance de la teoría, DOI 10.5281/zenodo.25397797. Este repositorio conserva suelo histórico fechado; donde difiera del núcleo vigente, vale el núcleo vigente. Valores retirados: ξ = 8,57 (hoy 0,607 ± 0,033, estipulación declarada), Δ_COD = 0,6829322 (hoy Δ_COD = 0), ley K_i en 350 sistemas (censo 26/17/0; dataset unificado 30, banda defendible 5/30).
+
 # test
