@@ -57,10 +57,8 @@
   },
   {
     "clave": "tg_token_jp393",
-    "username": "@Jp393_bot",
-    "id": 1192102910,
-    "name": "Micelio",
-    "vivo": true
+    "vivo": false,
+    "error": "parse_error"
   },
   {
     "clave": "tg_token_miceliomiu",
