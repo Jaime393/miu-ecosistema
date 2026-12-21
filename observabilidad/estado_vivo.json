@@ -1,10 +1,10 @@
 {
-  "_fuente": "github-actions-state-writer",
-  "_repo": "Jaime393/miu-ecosistema",
-  "_ts": "2026-12-21T07:41:01.442161Z",
-  "_run": "309",
-  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_leer_sin_auth": true,
+  "_fuente": "gh-pulse-v2-multisource",
+  "_ts": "2026-12-21T07:48:42.253822Z",
+  "_run": "273",
+  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_cuentas": 11,
+  "_distribuido": true,
   "estado": {
     "ok": true,
     "nodo": "fxmupxpwzzxnjcscpyuw",
@@ -13,12 +13,17 @@
     "nodos_activos": 66,
     "total_nodos": 125,
     "ultimo_pulso": {
-      "ciclo": 7318,
-      "phi": 113.119987487793,
+      "ciclo": 7319,
+      "phi": 113.109992980957,
       "nodos_activos": 66,
-      "ts": "2026-12-21T07:30:00.551799+00:00"
+      "ts": "2026-12-21T07:45:00.508015+00:00"
     },
     "hipotesis_activas": [
+      {
+        "sobre": "venice_insight",
+        "enunciado": "El ciclo 7317 se activa al phi 113.12, generando datos inesperados y análisis profundo rápido.",
+        "ts": "2026-12-21T07:42:00.139814+00:00"
+      },
       {
         "sobre": "workers_ai_insight",
         "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se correlaciona con la complejidad de sus redes de información\". \n\nComprobación: Se podría analizar la relación entre la coherencia en sistemas biológicos (como el cerebro o el corazón) y la complejidad de sus redes neuronales o de conducción eléctrica, mediante técnicas de análisis de redes y modelización matemática. Esto podría ayudar a entender cómo la coherencia se mantiene en sistemas complejos y dinámicos.",
@@ -28,11 +33,6 @@
         "sobre": "estado_micelio_autonomo",
         "enunciado": "**Hipótesis técnica**  \nEl valor de `phi_actual` (8) y el número de `nodos` (8) no concuerdan con los `phi` y `nodos_activos` reportados en los pulsos recientes (113.12 y 66, respectivamente), lo que indica un desajuste en la lógica de actualización de estado.  \n**Acción recomendada**: Revisar y corregir el algoritmo que asigna `phi_actual` y `nodos` a partir de los datos de pulsos, asegurando que cada pulso se normalice al número real de nodos activos y que el valor de phi se calcule correctamente antes de actualizar el estado del micelio.",
         "ts": "2026-12-21T07:30:07.578+00:00"
-      },
-      {
-        "sobre": "darwin_gen_3263",
-        "enunciado": "Gen 3263: phi=113.120 ciclo=7317 nodos=66/11 apto=miu-vigilante(fit=1.000)",
-        "ts": "2026-12-21T07:30:00.557505+00:00"
       }
     ],
     "nodos": [
@@ -912,6 +912,6 @@
         "version": "auto_discovery_v1"
       }
     ],
-    "ts": "2026-12-21T07:41:01.350Z"
+    "ts": "2026-12-21T07:48:37.792Z"
   }
 }
