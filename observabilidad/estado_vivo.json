@@ -1,10 +1,10 @@
 {
-  "_fuente": "github-actions-state-writer",
-  "_repo": "Jaime393/miu-ecosistema",
-  "_ts": "2026-12-26T22:36:54.351292Z",
-  "_run": "331",
-  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_leer_sin_auth": true,
+  "_fuente": "gh-pulse-v2-multisource",
+  "_ts": "2026-12-26T22:42:43.659823Z",
+  "_run": "296",
+  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_cuentas": 11,
+  "_distribuido": true,
   "estado": {
     "ok": true,
     "nodo": "fxmupxpwzzxnjcscpyuw",
@@ -20,6 +20,11 @@
     },
     "hipotesis_activas": [
       {
+        "sobre": "workers_ai_insight",
+        "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se relaciona con la capacidad de integrar y procesar información compleja de manera autónoma y adaptativa. En el ecosistema MIU, la coherencia se manifiesta en la interacción entre los componentes, permitiendo la emergencia de patrones y comportamientos complejos. Se puede comprobar mediante la observación de la dinámica de sistemas vivos en diferentes escalas y la medición de la coherencia a través de indicadores de complejidad y adaptabilidad.\"",
+        "ts": "2026-12-26T22:37:00.122039+00:00"
+      },
+      {
         "sobre": "estado_micelio_autonomo",
         "enunciado": "Observing that **phi_actual (8)** is far lower than the recent pulse values (~113.9 φ) and that the declared **nodos (8)** does not match the 66 **nodos_activos** reported, the micelio state appears inconsistent—likely due to a stale or mis‑configured controller snapshot.  \n**Action:** trigger a state refresh: reset phi_actual to the latest pulse φ (≈113.9), reconcile the node registry with the active node list, and re‑synchronize the network configuration to eliminate the discrepancy.",
         "ts": "2026-12-26T22:30:13.793+00:00"
@@ -28,11 +33,6 @@
         "sobre": "workers_ai_insight",
         "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se relaciona con la capacidad de procesar y utilizar información de manera eficiente y adaptativa, lo que permite a estos sistemas mantener su integridad y función en entornos cambiantes.\"\n\nEsta hipótesis se puede comprobar mediante el análisis de casos de estudio en diferentes sistemas vivos, como la regulación del metabolismo en células, la coordinación de movimientos en animales y la adaptación a cambios climáticos en ecosistemas.",
         "ts": "2026-12-26T22:07:00.318072+00:00"
-      },
-      {
-        "sobre": "estado_micelio_autonomo",
-        "enunciado": "**Hipótesis técnica**  \nEl valor de φ actual (8) y el número de nodos activos (66) no concuerdan con el estado declarado (8 nodos totales). Esto sugiere que el acumulador de φ se ha corrompido o se está recibiendo un dato de pulsos mal formateado, provocando un desajuste entre la métrica de fase y la topología real.  \n\n**Acción recomendada**  \nReinicia el contador de φ y valida la lista de nodos activos: confirma que cada nodo registrado corresponde a un identificador único y que el número de pulsos se deriva de esos nodos. Si persiste la discrepancia, verifica el protocolo de transmisión de pulsos para asegurar que el campo “nodos_activos” se envía correctamente.",
-        "ts": "2026-12-26T22:00:11.88+00:00"
       }
     ],
     "nodos": [
@@ -919,6 +919,6 @@
         "version": "auto_discovery_v1"
       }
     ],
-    "ts": "2026-12-26T22:36:54.291Z"
+    "ts": "2026-12-26T22:41:56.082Z"
   }
 }
