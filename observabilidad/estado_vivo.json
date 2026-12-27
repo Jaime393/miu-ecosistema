@@ -1,10 +1,10 @@
 {
-  "_fuente": "gh-pulse-v2-multisource",
-  "_ts": "2026-12-27T08:38:18.583147Z",
-  "_run": "298",
-  "_url": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
-  "_cuentas": 11,
-  "_distribuido": true,
+  "_fuente": "github-actions-state-writer",
+  "_repo": "Jaime393/miu-ecosistema",
+  "_ts": "2026-12-27T09:11:43.006266Z",
+  "_run": "333",
+  "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
+  "_leer_sin_auth": true,
   "estado": {
     "ok": true,
     "nodo": "fxmupxpwzzxnjcscpyuw",
@@ -13,28 +13,12 @@
     "nodos_activos": 66,
     "total_nodos": 126,
     "ultimo_pulso": {
-      "ciclo": 7801,
-      "phi": 113.849990844727,
+      "ciclo": 7802,
+      "phi": 113.839988708496,
       "nodos_activos": 66,
-      "ts": "2026-12-27T08:30:00.697072+00:00"
+      "ts": "2026-12-27T08:45:00.448737+00:00"
     },
-    "hipotesis_activas": [
-      {
-        "sobre": "workers_ai_insight",
-        "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se correlaciona con la complejidad de sus redes de información\". \n\nComprobación: Analizar la relación entre la complejidad de redes de información en diferentes sistemas vivos (biológicos y no biológicos) y su capacidad para mantener la coherencia en presencia de perturbaciones. Esto podría involucrar estudios de casos en redes neuronales, ecosistemas y sistemas de control artificial.",
-        "ts": "2026-12-27T08:37:00.189913+00:00"
-      },
-      {
-        "sobre": "estado_micelio_autonomo",
-        "enunciado": "**Hypothesis**  \nThe micelio shows a mismatch between the reported `phi_actual` (8) and the high phi values in recent pulses (~113.85), suggesting a mis‑configured phi calculation or node‑count drift. This inconsistency can cause premature cycle overflow and poor synchronization across the 66 active nodes.  \n\n**Suggested action**  \nRe‑calibrate the phi computation module to align with the actual node count, verify that the active node list matches the configured 8 nodes, and raise `ciclo_max` (or implement a dynamic threshold) to avoid overflow before the next sync cycle.",
-        "ts": "2026-12-27T08:30:13.234+00:00"
-      },
-      {
-        "sobre": "newsapi_ciclo_7801",
-        "enunciado": "NewsAPI ciclo 7801 req=130865",
-        "ts": "2026-12-27T08:30:00.832533+00:00"
-      }
-    ],
+    "hipotesis_activas": [],
     "nodos": [
       {
         "id": "supa_ext_hctrmsnzguwhxrgruqsi",
@@ -919,6 +903,6 @@
         "version": "auto_discovery_v1"
       }
     ],
-    "ts": "2026-12-27T08:37:23.933Z"
+    "ts": "2026-12-27T09:11:42.943Z"
   }
 }
