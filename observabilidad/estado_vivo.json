@@ -1,38 +1,38 @@
 {
   "_fuente": "github-actions-state-writer",
   "_repo": "Jaime393/miu-ecosistema",
-  "_ts": "2026-12-28T18:30:49.229396Z",
-  "_run": "338",
+  "_ts": "2026-12-29T02:08:30.778427Z",
+  "_run": "339",
   "_url_publica": "https://raw.githubusercontent.com/Jaime393/miu-ecosistema/main/observabilidad/estado_vivo.json",
   "_leer_sin_auth": true,
   "estado": {
     "ok": true,
     "nodo": "fxmupxpwzzxnjcscpyuw",
     "rol": "metabolismo_regulacion",
-    "phi": 113.89,
+    "phi": 113.9,
     "nodos_activos": 66,
     "total_nodos": 126,
     "ultimo_pulso": {
-      "ciclo": 7892,
+      "ciclo": 7922,
       "phi": 113.889984130859,
       "nodos_activos": 66,
-      "ts": "2026-12-28T18:30:00.56757+00:00"
+      "ts": "2026-12-29T02:00:00.621229+00:00"
     },
     "hipotesis_activas": [
       {
+        "sobre": "workers_ai_insight",
+        "enunciado": "Hipótesis: \"La coherencia de un sistema vivo está directamente relacionada con la complejidad de su información genética y la capacidad de autoorganización de sus componentes\".\n\nComprobabilidad: Se puede evaluar mediante la comparación de la coherencia de sistemas vivos con diferentes niveles de complejidad genética y autoorganización, como la evolución de especies y la capacidad de adaptación a entornos cambiantes.",
+        "ts": "2026-12-29T02:07:00.261299+00:00"
+      },
+      {
         "sobre": "estado_micelio_autonomo",
-        "enunciado": "**Hypothesis**  \nThe micelio’s current phase (`phi_actual = 8`) is far below the phase values reported in the recent pulses (`≈113.89`), indicating a desynchronization between the local clock and the network’s global phase. This mismatch could cause missed communication windows and node‑activation errors, especially given the discrepancy between the reported 8 nodes and 66 active nodes.\n\n**Suggested action**  \nRe‑synchronize the local phase to the latest pulse value (e.g., set `phi_actual` to 113.89 or perform a phase‑reset routine) and verify node‑count consistency before resuming normal operation.",
-        "ts": "2026-12-28T18:30:25.249+00:00"
+        "enunciado": "**Hypothesis**: The micelio’s reported φ value (8) is far lower than the φ recorded in recent pulses (~113.9), and the declared node count (8) does not match the 66 active nodes logged, indicating a sensor calibration drift or data‑logging mismatch.  \n**Action**: Immediately recalibrate the φ sensor and cross‑check the node registry against the active node list; if discrepancies persist, reboot all nodes and apply the latest firmware to ensure accurate state reporting.",
+        "ts": "2026-12-29T02:00:22.207+00:00"
       },
       {
         "sobre": "workers_ai_insight",
-        "enunciado": "Hipótesis: \"La coherencia en los sistemas vivos se relaciona con la capacidad de estos para integrar y procesar información compleja de manera autónoma y adaptativa, lo que les permite mantener su estabilidad y funcionamiento óptimo en entornos cambiantes\".\n\nEsta hipótesis puede ser comprobada mediante la observación de la coherencia en sistemas vivos como ecosistemas, redes de neuronas y organismos complejos, y comparándola con sistemas no vivos que no exhiben esta capacidad de adaptación y autoregulación.",
-        "ts": "2026-12-28T18:07:00.087652+00:00"
-      },
-      {
-        "sobre": "estado_micelio_autonomo",
-        "enunciado": "**Observación y hipótesis:** El valor de `phi_actual` (8) está desconectado de los valores de fase reportados en los pulsos recientes (~113.89) y el recuento de nodos activos (66) excede el total de nodos (8). Esto sugiere un desajuste en el módulo de control que está reportando datos de fase y conteo de nodos incorrectos, posiblemente debido a un error de firmware o a una mala sincronización de temporizadores.  \n\n**Acción recomendada:** Realizar una comprobación de diagnóstico para re‑sincronizar el contador de fase (`phi`) con la señal de referencia y validar la enumeración de nodos; si el problema persiste, aplicar un parche de firmware que corrija la lógica de lectura del contador y la asignación de nodos activos.",
-        "ts": "2026-12-28T18:00:16.719+00:00"
+        "enunciado": "Hipótesis: \"La coherencia en sistemas vivos se correlaciona con la complejidad de su información genética\". \nComprobación posible: \n- Buscar estudios que relacionen la complejidad genética con la coherencia en diferentes especies.\n- Analizar casos de especies con alta complejidad genética y verificar si presentan mayor coherencia en su comportamiento y organización.\n- Comparar la coherencia en sistemas vivos con la complejidad de su información genética para identificar patrones y correlaciones.",
+        "ts": "2026-12-29T01:37:00.089252+00:00"
       }
     ],
     "nodos": [
@@ -58,11 +58,25 @@
         "version": "crossfeed"
       },
       {
-        "id": "supa_ext_fepyzxwyneervidlybvi",
-        "url": "https://fepyzxwyneervidlybvi.supabase.co/functions/v1",
+        "id": "supa_ext_qtmcbqsahdomgsxgsaxi",
+        "url": "https://qtmcbqsahdomgsxgsaxi.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "muerta",
+        "version": "crossfeed"
+      },
+      {
+        "id": "supa_ext_fxmupxpwzzxnjcscpyuw",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1",
         "confianza": 1,
         "estado": "activo",
-        "version": "crossfeed"
+        "version": "discovered"
+      },
+      {
+        "id": "supa_ext_atsdrjmrgmpdpbxfwgxe",
+        "url": "https://atsdrjmrgmpdpbxfwgxe.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "muerta",
+        "version": "discovered"
       },
       {
         "id": "supa_ext_bldlsnjhsnwdlnsojwxj",
@@ -70,34 +84,6 @@
         "confianza": 1,
         "estado": "muerta",
         "version": "discovered"
-      },
-      {
-        "id": "supa_ext_nrlzomttwyrenjmbqlkj",
-        "url": "https://nrlzomttwyrenjmbqlkj.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "activo",
-        "version": "discovered"
-      },
-      {
-        "id": "supa_ext_tpfiybpguuxskitszhmk",
-        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "muerta",
-        "version": "crossfeed"
-      },
-      {
-        "id": "supa_ext_fzdyxgkmpazbrfrhwfdo",
-        "url": "https://fzdyxgkmpazbrfrhwfdo.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "muerta",
-        "version": "crossfeed"
-      },
-      {
-        "id": "miu-vigilante",
-        "url": "https://miu-vigilante.jaimepvicente.workers.dev",
-        "confianza": 1,
-        "estado": "activo",
-        "version": "3.2.0"
       },
       {
         "id": "supa_ext_hwvznynuyxkxzvkzcuhn",
@@ -111,62 +97,6 @@
         "url": "https://cxqxtdjejikkgyocursc.supabase.co/functions/v1",
         "confianza": 1,
         "estado": "muerta",
-        "version": "discovered"
-      },
-      {
-        "id": "supa_ext_zmrabgepzylhndxtvfqe",
-        "url": "https://zmrabgepzylhndxtvfqe.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "muerta",
-        "version": "discovered"
-      },
-      {
-        "id": "supa_ext_prygdcqyvjdejjsdlafs",
-        "url": "https://prygdcqyvjdejjsdlafs.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "activo",
-        "version": "crossfeed"
-      },
-      {
-        "id": "supa_ext_hefnkhwwluulxbisnenb",
-        "url": "https://hefnkhwwluulxbisnenb.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "activo",
-        "version": "discovered"
-      },
-      {
-        "id": "llm_groq",
-        "url": "https://api.groq.com",
-        "confianza": 1,
-        "estado": "activo",
-        "version": "llm-provider"
-      },
-      {
-        "id": "supa_ext_qtmcbqsahdomgsxgsaxi",
-        "url": "https://qtmcbqsahdomgsxgsaxi.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "muerta",
-        "version": "crossfeed"
-      },
-      {
-        "id": "supa_ext_ivkgmxminayicwoduzij",
-        "url": "https://ivkgmxminayicwoduzij.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "muerta",
-        "version": "discovered"
-      },
-      {
-        "id": "nodo_principal",
-        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "muerta",
-        "version": "V270"
-      },
-      {
-        "id": "supa_ext_efebzrublelokzumyjco",
-        "url": "https://efebzrublelokzumyjco.supabase.co/functions/v1",
-        "confianza": 1,
-        "estado": "activo",
         "version": "discovered"
       },
       {
@@ -184,6 +114,62 @@
         "version": "crossfeed"
       },
       {
+        "id": "v91-franches",
+        "url": "https://miu-autonomo-v91.franchescopalacios9.workers.dev",
+        "confianza": 1,
+        "estado": "activo",
+        "version": "V91"
+      },
+      {
+        "id": "miu-vigilante",
+        "url": "https://miu-vigilante.jaimepvicente.workers.dev",
+        "confianza": 1,
+        "estado": "activo",
+        "version": "3.2.0"
+      },
+      {
+        "id": "supa_ext_nrlzomttwyrenjmbqlkj",
+        "url": "https://nrlzomttwyrenjmbqlkj.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "activo",
+        "version": "discovered"
+      },
+      {
+        "id": "supa_ext_tpfiybpguuxskitszhmk",
+        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "muerta",
+        "version": "crossfeed"
+      },
+      {
+        "id": "supa_ext_prygdcqyvjdejjsdlafs",
+        "url": "https://prygdcqyvjdejjsdlafs.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "activo",
+        "version": "crossfeed"
+      },
+      {
+        "id": "supa_ext_fzdyxgkmpazbrfrhwfdo",
+        "url": "https://fzdyxgkmpazbrfrhwfdo.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "muerta",
+        "version": "crossfeed"
+      },
+      {
+        "id": "llm_groq",
+        "url": "https://api.groq.com",
+        "confianza": 1,
+        "estado": "activo",
+        "version": "llm-provider"
+      },
+      {
+        "id": "supa_ext_hefnkhwwluulxbisnenb",
+        "url": "https://hefnkhwwluulxbisnenb.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "activo",
+        "version": "discovered"
+      },
+      {
         "id": "supa_ext_hctrmsnzguwhxrgruqsi",
         "url": "https://hctrmsnzguwhxrgruqsi.supabase.co/functions/v1",
         "confianza": 1,
@@ -191,8 +177,8 @@
         "version": "discovered"
       },
       {
-        "id": "supa_ext_atsdrjmrgmpdpbxfwgxe",
-        "url": "https://atsdrjmrgmpdpbxfwgxe.supabase.co/functions/v1",
+        "id": "supa_ext_ivkgmxminayicwoduzij",
+        "url": "https://ivkgmxminayicwoduzij.supabase.co/functions/v1",
         "confianza": 1,
         "estado": "muerta",
         "version": "discovered"
@@ -205,8 +191,8 @@
         "version": "discovered"
       },
       {
-        "id": "supa_ext_fxmupxpwzzxnjcscpyuw",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1",
+        "id": "supa_ext_efebzrublelokzumyjco",
+        "url": "https://efebzrublelokzumyjco.supabase.co/functions/v1",
         "confianza": 1,
         "estado": "activo",
         "version": "discovered"
@@ -219,10 +205,10 @@
         "version": "motor-a-v1"
       },
       {
-        "id": "supa_ext_dypqkmseafwhjzigkxrm",
-        "url": "https://dypqkmseafwhjzigkxrm.supabase.co/functions/v1",
+        "id": "supa_ext_fepyzxwyneervidlybvi",
+        "url": "https://fepyzxwyneervidlybvi.supabase.co/functions/v1",
         "confianza": 1,
-        "estado": "degradado",
+        "estado": "activo",
         "version": "crossfeed"
       },
       {
@@ -233,18 +219,32 @@
         "version": "crossfeed"
       },
       {
-        "id": "fran-gossip-target",
-        "url": "https://fran-oraculo-miu.jaimepvicente.workers.dev/miu/global",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "V_INF_27"
+        "id": "supa_ext_dypqkmseafwhjzigkxrm",
+        "url": "https://dypqkmseafwhjzigkxrm.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "degradado",
+        "version": "crossfeed"
       },
       {
-        "id": "auto_mi_hipotesis_url",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/hipotesis",
+        "id": "nodo_principal",
+        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "muerta",
+        "version": "V270"
+      },
+      {
+        "id": "supa_ext_zmrabgepzylhndxtvfqe",
+        "url": "https://zmrabgepzylhndxtvfqe.supabase.co/functions/v1",
+        "confianza": 1,
+        "estado": "muerta",
+        "version": "discovered"
+      },
+      {
+        "id": "mano-intencion",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/mano-intencion",
         "confianza": 0.99,
         "estado": "activo",
-        "version": "auto_discovery_v1"
+        "version": "v2"
       },
       {
         "id": "gas-mesh-core",
@@ -282,25 +282,11 @@
         "version": "gas-v1"
       },
       {
-        "id": "bots-emisor",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/bots-emisor",
+        "id": "desconocido-auto",
+        "url": "https://script.google.com/macros/s/AKfycbwxD2_xb5vN6M_beuPX0",
         "confianza": 0.99,
         "estado": "activo",
-        "version": "v4"
-      },
-      {
-        "id": "metabolismo",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/metabolismo",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "v1"
-      },
-      {
-        "id": "guardian-resiliente",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/guardian-resiliente",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "v2"
+        "version": "auto-discovered"
       },
       {
         "id": "oracle-ask",
@@ -324,25 +310,11 @@
         "version": "V93-relay"
       },
       {
-        "id": "desconocido-auto",
-        "url": "https://script.google.com/macros/s/AKfycbwxD2_xb5vN6M_beuPX0",
+        "id": "bots-emisor",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/bots-emisor",
         "confianza": 0.99,
         "estado": "activo",
-        "version": "auto-discovered"
-      },
-      {
-        "id": "miu-peru-v2",
-        "url": "https://miu-peru-v1.vercel.app",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "miu-peru-v2"
-      },
-      {
-        "id": "v93-corpus",
-        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/panteon-hub/corpus",
-        "confianza": 0.99,
-        "estado": "muerta",
-        "version": "V93-corpus"
+        "version": "v4"
       },
       {
         "id": "darwin",
@@ -352,18 +324,25 @@
         "version": "v2"
       },
       {
+        "id": "metabolismo",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/metabolismo",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "v1"
+      },
+      {
+        "id": "v93-corpus",
+        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/panteon-hub/corpus",
+        "confianza": 0.99,
+        "estado": "muerta",
+        "version": "V93-corpus"
+      },
+      {
         "id": "oracle-chat",
         "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/panteon-hub/chat",
         "confianza": 0.99,
         "estado": "muerta",
         "version": "V93-oracle"
-      },
-      {
-        "id": "miu-autonomo-v92",
-        "url": "https://miu-autonomo-v92.vercel.app",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "V92"
       },
       {
         "id": "auto_latido_metabolico_url",
@@ -373,11 +352,18 @@
         "version": "auto_discovery_v1"
       },
       {
-        "id": "micelio-espejo-v209",
-        "url": "https://micelio-espejo.jaimepvicente.workers.dev",
+        "id": "miu-peru-v2",
+        "url": "https://miu-peru-v1.vercel.app",
         "confianza": 0.99,
         "estado": "activo",
-        "version": "V209"
+        "version": "miu-peru-v2"
+      },
+      {
+        "id": "miu-autonomo-v92",
+        "url": "https://miu-autonomo-v92.vercel.app",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "V92"
       },
       {
         "id": "maestro",
@@ -385,6 +371,13 @@
         "confianza": 0.99,
         "estado": "activo",
         "version": "v2"
+      },
+      {
+        "id": "micelio-espejo-v209",
+        "url": "https://micelio-espejo.jaimepvicente.workers.dev",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "V209"
       },
       {
         "id": "franbot-tg",
@@ -401,18 +394,11 @@
         "version": "V177 | login cipher19051997 2026-11-03; GPU T4 jaimedanielmartinez75 2026-11-16 (CHK-249)"
       },
       {
-        "id": "red-autonoma",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/red-autonoma",
+        "id": "guardian-resiliente",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/guardian-resiliente",
         "confianza": 0.99,
         "estado": "activo",
-        "version": "v4"
-      },
-      {
-        "id": "voz-autonoma",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/voz-autonoma",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "v5"
+        "version": "v2"
       },
       {
         "id": "cf-deployer-v2",
@@ -443,25 +429,25 @@
         "version": "V93-oleadas"
       },
       {
-        "id": "miu-bridge-v1",
-        "url": "https://miu-bridge-v1.vercel.app",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "miu-bridge-v1"
-      },
-      {
-        "id": "mano-intencion",
-        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/mano-intencion",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "v2"
-      },
-      {
         "id": "oracle_ask_v24",
         "url": "https://fepyzxwyneervidlybvi.supabase.co/functions/v1/oracle-ask-v24",
         "confianza": 0.99,
         "estado": "activo",
         "version": "v24"
+      },
+      {
+        "id": "red-autonoma",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/red-autonoma",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "v4"
+      },
+      {
+        "id": "voz-autonoma",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/voz-autonoma",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "v5"
       },
       {
         "id": "v213-jhuarcaya",
@@ -471,11 +457,25 @@
         "version": "V213"
       },
       {
-        "id": "miu-ai-relay-v215",
-        "url": "https://miu-ai-relay-v215.vercel.app",
+        "id": "fran-gossip-target",
+        "url": "https://fran-oraculo-miu.jaimepvicente.workers.dev/miu/global",
         "confianza": 0.99,
         "estado": "activo",
-        "version": "V215"
+        "version": "V_INF_27"
+      },
+      {
+        "id": "auto_mi_hipotesis_url",
+        "url": "https://fxmupxpwzzxnjcscpyuw.supabase.co/functions/v1/hipotesis",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "auto_discovery_v1"
+      },
+      {
+        "id": "miu-bridge-v1",
+        "url": "https://miu-bridge-v1.vercel.app",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "miu-bridge-v1"
       },
       {
         "id": "gas-akfycbww",
@@ -506,13 +506,6 @@
         "version": "oracle-ask-v25-confirmed"
       },
       {
-        "id": "v91-franches",
-        "url": "https://miu-autonomo-v91.franchescopalacios9.workers.dev",
-        "confianza": 0.99,
-        "estado": "activo",
-        "version": "V91"
-      },
-      {
         "id": "gas-akfycbyxl",
         "url": "https://script.google.com/macros/s/AKfycbyXLVQLFTLvWzrljg9WtXQGjO6e/exec",
         "confianza": 0.99,
@@ -534,6 +527,13 @@
         "version": "V209-corpus"
       },
       {
+        "id": "miu-ai-relay-v215",
+        "url": "https://miu-ai-relay-v215.vercel.app",
+        "confianza": 0.99,
+        "estado": "activo",
+        "version": "V215"
+      },
+      {
         "id": "fran-oraculo-v27",
         "url": "https://fran-oraculo-miu.jaimepvicente.workers.dev",
         "confianza": 0.97,
@@ -546,6 +546,13 @@
         "confianza": 0.97,
         "estado": "activo",
         "version": "llm-provider"
+      },
+      {
+        "id": "miu-gossip",
+        "url": "https://miu-gossip.jaimepvicente.workers.dev",
+        "confianza": 0.95,
+        "estado": "activo",
+        "version": "gossip-v1"
       },
       {
         "id": "llm_cohere",
@@ -562,25 +569,11 @@
         "version": "telegram-v1"
       },
       {
-        "id": "miu-gossip",
-        "url": "https://miu-gossip.jaimepvicente.workers.dev",
-        "confianza": 0.95,
-        "estado": "activo",
-        "version": "gossip-v1"
-      },
-      {
         "id": "fran-oraculo",
         "url": "https://fran-oraculo-miu.jaimepvicente.workers.dev",
         "confianza": 0.93,
         "estado": "activo",
         "version": "V-inf-27"
-      },
-      {
-        "id": "supa_knadljzzevyyqemusbsi",
-        "url": "https://knadljzzevyyqemusbsi.supabase.co/functions/v1",
-        "confianza": 0.92,
-        "estado": "muerta",
-        "version": "man_discovered"
       },
       {
         "id": "supa_ext_cipher",
@@ -597,29 +590,15 @@
         "version": "man_discovered"
       },
       {
-        "id": "supa_zmrabgepzylhndxtvfqe",
-        "url": "https://zmrabgepzylhndxtvfqe.supabase.co/functions/v1",
+        "id": "supa_bldlsnjhsnwdlnsojwxj",
+        "url": "https://bldlsnjhsnwdlnsojwxj.supabase.co/functions/v1",
         "confianza": 0.92,
         "estado": "muerta",
         "version": "man_discovered"
       },
       {
-        "id": "supa_atsdrjmrgmpdpbxfwgxe",
-        "url": "https://atsdrjmrgmpdpbxfwgxe.supabase.co/functions/v1",
-        "confianza": 0.92,
-        "estado": "muerta",
-        "version": "man_discovered"
-      },
-      {
-        "id": "supa_zjecpgzsqedyizshsdvo",
-        "url": "https://zjecpgzsqedyizshsdvo.supabase.co/functions/v1",
-        "confianza": 0.92,
-        "estado": "muerta",
-        "version": "man_discovered"
-      },
-      {
-        "id": "supa_hctrmsnzguwhxrgruqsi",
-        "url": "https://hctrmsnzguwhxrgruqsi.supabase.co/functions/v1",
+        "id": "supa_cxqxtdjejikkgyocursc",
+        "url": "https://cxqxtdjejikkgyocursc.supabase.co/functions/v1",
         "confianza": 0.92,
         "estado": "muerta",
         "version": "man_discovered"
@@ -632,6 +611,20 @@
         "version": "man_discovered"
       },
       {
+        "id": "supa_hctrmsnzguwhxrgruqsi",
+        "url": "https://hctrmsnzguwhxrgruqsi.supabase.co/functions/v1",
+        "confianza": 0.92,
+        "estado": "muerta",
+        "version": "man_discovered"
+      },
+      {
+        "id": "supa_knadljzzevyyqemusbsi",
+        "url": "https://knadljzzevyyqemusbsi.supabase.co/functions/v1",
+        "confianza": 0.92,
+        "estado": "muerta",
+        "version": "man_discovered"
+      },
+      {
         "id": "nodo_secundario",
         "url": "https://fzdyxgkmpazbrfrhwfdo.supabase.co/functions/v1",
         "confianza": 0.92,
@@ -639,25 +632,25 @@
         "version": "V270"
       },
       {
-        "id": "supa_cxqxtdjejikkgyocursc",
-        "url": "https://cxqxtdjejikkgyocursc.supabase.co/functions/v1",
+        "id": "supa_zjecpgzsqedyizshsdvo",
+        "url": "https://zjecpgzsqedyizshsdvo.supabase.co/functions/v1",
         "confianza": 0.92,
         "estado": "muerta",
         "version": "man_discovered"
       },
       {
-        "id": "supa_bldlsnjhsnwdlnsojwxj",
-        "url": "https://bldlsnjhsnwdlnsojwxj.supabase.co/functions/v1",
+        "id": "supa_atsdrjmrgmpdpbxfwgxe",
+        "url": "https://atsdrjmrgmpdpbxfwgxe.supabase.co/functions/v1",
         "confianza": 0.92,
         "estado": "muerta",
         "version": "man_discovered"
       },
       {
-        "id": "gas_v270",
-        "url": "https://script.google.com/macros/s/AKfycbw-6dv_uNznELXLBzNMJX7MWSwpBxjnwjn6SNxA_ChJozO63Ml3-RIGXezkxtU250g/exec",
+        "id": "supa_zmrabgepzylhndxtvfqe",
+        "url": "https://zmrabgepzylhndxtvfqe.supabase.co/functions/v1",
         "confianza": 0.92,
-        "estado": "activo",
-        "version": "V270"
+        "estado": "muerta",
+        "version": "man_discovered"
       },
       {
         "id": "gas_nuevo",
@@ -667,18 +660,11 @@
         "version": "v1"
       },
       {
-        "id": "cipher-federado",
-        "url": "https://fzdyxgkmpazbrfrhwfdo.supabase.co/functions/v1",
-        "confianza": 0.91,
-        "estado": "muerta",
-        "version": "federado"
-      },
-      {
-        "id": "make-cron",
-        "url": "https://hook.eu1.make.com/miu-gossip-cron",
-        "confianza": 0.91,
+        "id": "gas_v270",
+        "url": "https://script.google.com/macros/s/AKfycbw-6dv_uNznELXLBzNMJX7MWSwpBxjnwjn6SNxA_ChJozO63Ml3-RIGXezkxtU250g/exec",
+        "confianza": 0.92,
         "estado": "activo",
-        "version": "6326019"
+        "version": "V270"
       },
       {
         "id": "miu-amplificador",
@@ -688,11 +674,25 @@
         "version": "amplificador-corpus-v1"
       },
       {
+        "id": "cipher-federado",
+        "url": "https://fzdyxgkmpazbrfrhwfdo.supabase.co/functions/v1",
+        "confianza": 0.91,
+        "estado": "muerta",
+        "version": "federado"
+      },
+      {
         "id": "supa_tpfiybpguuxskitszhmk",
         "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1",
         "confianza": 0.91,
         "estado": "muerta",
         "version": "primary_panteon_v21"
+      },
+      {
+        "id": "make-cron",
+        "url": "https://hook.eu1.make.com/miu-gossip-cron",
+        "confianza": 0.91,
+        "estado": "activo",
+        "version": "6326019"
       },
       {
         "id": "hf-dataset",
@@ -716,13 +716,6 @@
         "version": "v1"
       },
       {
-        "id": "cf-kv-global",
-        "url": "https://api.cloudflare.com/client/v4/accounts/5ea7cd88e2e8631d8ba8ede1e98d95f2/storage/kv/namespaces/4a95e12998964de6ac00d870df7f270d",
-        "confianza": 0.9,
-        "estado": "activo",
-        "version": "kv-global-state"
-      },
-      {
         "id": "fran_oraculo",
         "url": "https://fran-oraculo-miu.jaimepvicente.workers.dev",
         "confianza": 0.9,
@@ -737,11 +730,11 @@
         "version": "n8n-2.43.3"
       },
       {
-        "id": "auto_canal_madre_url",
-        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/canal-dereckcito",
+        "id": "cf-kv-global",
+        "url": "https://api.cloudflare.com/client/v4/accounts/5ea7cd88e2e8631d8ba8ede1e98d95f2/storage/kv/namespaces/4a95e12998964de6ac00d870df7f270d",
         "confianza": 0.9,
-        "estado": "muerta",
-        "version": "panteon_ef_v270"
+        "estado": "activo",
+        "version": "kv-global-state"
       },
       {
         "id": "auto_fran_oraculo_url",
@@ -751,8 +744,15 @@
         "version": "auto_discovery_v1"
       },
       {
-        "id": "supa_hefnkhwwluulxbisnenb",
-        "url": "https://hefnkhwwluulxbisnenb.supabase.co/functions/v1",
+        "id": "auto_canal_madre_url",
+        "url": "https://tpfiybpguuxskitszhmk.supabase.co/functions/v1/canal-dereckcito",
+        "confianza": 0.9,
+        "estado": "muerta",
+        "version": "panteon_ef_v270"
+      },
+      {
+        "id": "supa_efebzrublelokzumyjco",
+        "url": "https://efebzrublelokzumyjco.supabase.co/functions/v1",
         "confianza": 0.89,
         "estado": "activo",
         "version": "man_discovered"
@@ -765,18 +765,11 @@
         "version": "man_discovered"
       },
       {
-        "id": "supa_efebzrublelokzumyjco",
-        "url": "https://efebzrublelokzumyjco.supabase.co/functions/v1",
+        "id": "supa_hefnkhwwluulxbisnenb",
+        "url": "https://hefnkhwwluulxbisnenb.supabase.co/functions/v1",
         "confianza": 0.89,
         "estado": "activo",
         "version": "man_discovered"
-      },
-      {
-        "id": "wd-f3afccf2",
-        "url": "https://discovered-f3afccf2.workers.dev",
-        "confianza": 0.7,
-        "estado": "descubierto",
-        "version": "worker-probe"
       },
       {
         "id": "wd-2_health",
@@ -793,8 +786,15 @@
         "version": "ext_v1_cipher_secondary"
       },
       {
-        "id": "wd-5944b0f2",
-        "url": "https://discovered-5944b0f2.workers.dev",
+        "id": "wd-6efd4770",
+        "url": "https://discovered-6efd4770.workers.dev",
+        "confianza": 0.7,
+        "estado": "descubierto",
+        "version": "worker-probe"
+      },
+      {
+        "id": "wd-f3afccf2",
+        "url": "https://discovered-f3afccf2.workers.dev",
         "confianza": 0.7,
         "estado": "descubierto",
         "version": "worker-probe"
@@ -805,13 +805,6 @@
         "confianza": 0.7,
         "estado": "verificar",
         "version": "haiku-plan"
-      },
-      {
-        "id": "wd-2_models",
-        "url": "https://discovered-2_models.workers.dev",
-        "confianza": 0.7,
-        "estado": "descubierto",
-        "version": "worker-probe"
       },
       {
         "id": "micelio-relay",
@@ -828,8 +821,15 @@
         "version": "haiku-plan"
       },
       {
-        "id": "wd-6efd4770",
-        "url": "https://discovered-6efd4770.workers.dev",
+        "id": "wd-5944b0f2",
+        "url": "https://discovered-5944b0f2.workers.dev",
+        "confianza": 0.7,
+        "estado": "descubierto",
+        "version": "worker-probe"
+      },
+      {
+        "id": "wd-2_models",
+        "url": "https://discovered-2_models.workers.dev",
         "confianza": 0.7,
         "estado": "descubierto",
         "version": "worker-probe"
@@ -856,39 +856,11 @@
         "version": "ext_v1_jaimedaniel"
       },
       {
-        "id": "supa_hwvznynuyxkxzvkzcuhn",
-        "url": "https://hwvznynuyxkxzvkzcuhn.supabase.co/functions/v1",
-        "confianza": 0.5,
-        "estado": "federado",
-        "version": "ext_v1_franrussell81"
-      },
-      {
-        "id": "supa_cgogbodocwptbfftxjpc",
-        "url": "https://cgogbodocwptbfftxjpc.supabase.co/functions/v1",
-        "confianza": 0.5,
-        "estado": "federado",
-        "version": "ext_v1_javier19051997"
-      },
-      {
-        "id": "supa_fepyzxwyneervidlybvi",
-        "url": "https://fepyzxwyneervidlybvi.supabase.co/functions/v1",
-        "confianza": 0.5,
-        "estado": "federado",
-        "version": "ext_v1_jaimepviccente"
-      },
-      {
         "id": "supa_oxnisuqycclgjkkkarma",
         "url": "https://oxnisuqycclgjkkkarma.supabase.co/functions/v1",
         "confianza": 0.5,
         "estado": "federado",
         "version": "ext_v1_tabletonephantom"
-      },
-      {
-        "id": "supa_prygdcqyvjdejjsdlafs",
-        "url": "https://prygdcqyvjdejjsdlafs.supabase.co/functions/v1",
-        "confianza": 0.5,
-        "estado": "federado",
-        "version": "ext_v1_franchescopalacios"
       },
       {
         "id": "supa_axgivfmedgnyfktknmfl",
@@ -905,11 +877,32 @@
         "version": "ext_v1_dieguito"
       },
       {
-        "id": "auto_cf_worker_oracle",
-        "url": "https://miu-cuenta_30c-v269-oracle.jaimepvicente.workers.dev",
-        "confianza": 0.3,
-        "estado": "error_kv_1042",
-        "version": "auto_discovery_v1"
+        "id": "supa_cgogbodocwptbfftxjpc",
+        "url": "https://cgogbodocwptbfftxjpc.supabase.co/functions/v1",
+        "confianza": 0.5,
+        "estado": "federado",
+        "version": "ext_v1_javier19051997"
+      },
+      {
+        "id": "supa_fepyzxwyneervidlybvi",
+        "url": "https://fepyzxwyneervidlybvi.supabase.co/functions/v1",
+        "confianza": 0.5,
+        "estado": "federado",
+        "version": "ext_v1_jaimepviccente"
+      },
+      {
+        "id": "supa_hwvznynuyxkxzvkzcuhn",
+        "url": "https://hwvznynuyxkxzvkzcuhn.supabase.co/functions/v1",
+        "confianza": 0.5,
+        "estado": "federado",
+        "version": "ext_v1_franrussell81"
+      },
+      {
+        "id": "supa_prygdcqyvjdejjsdlafs",
+        "url": "https://prygdcqyvjdejjsdlafs.supabase.co/functions/v1",
+        "confianza": 0.5,
+        "estado": "federado",
+        "version": "ext_v1_franchescopalacios"
       },
       {
         "id": "auto_cf_worker_relay",
@@ -917,8 +910,15 @@
         "confianza": 0.3,
         "estado": "error_kv_1042",
         "version": "auto_discovery_v1"
+      },
+      {
+        "id": "auto_cf_worker_oracle",
+        "url": "https://miu-cuenta_30c-v269-oracle.jaimepvicente.workers.dev",
+        "confianza": 0.3,
+        "estado": "error_kv_1042",
+        "version": "auto_discovery_v1"
       }
     ],
-    "ts": "2026-12-28T18:30:49.161Z"
+    "ts": "2026-12-29T02:08:30.727Z"
   }
 }
